@@ -1,0 +1,81 @@
+{
+  "$schema": "https://turborepo.dev/schema.json",
+  "globalEnv": [
+    "NODE_ENV",
+    "TANAGE_BUILD_SHA",
+    "TANAGE_BUILD_TIME",
+    "VITE_SENTRY_DSN"
+  ],
+  "tasks": {
+    "arch:verify": {
+      "inputs": [
+        "src/**",
+        "shared/**",
+        "server/**",
+        "scripts/verify-architecture.ts",
+        "tsconfig*.json"
+      ],
+      "outputs": []
+    },
+    "typecheck:web": {
+      "dependsOn": ["arch:verify"],
+      "inputs": [
+        "src/**",
+        "shared/**",
+        "server/app.ts",
+        "server/ports.ts",
+        "server/domain/**",
+        "server/middleware/**",
+        "server/routes/**",
+        "tsconfig*.json"
+      ],
+      "outputs": []
+    },
+    "typecheck:sw": {
+      "dependsOn": ["arch:verify"],
+      "inputs": ["src/pwa/**", "tsconfig.sw.json"],
+      "outputs": []
+    },
+    "typecheck:server": {
+      "dependsOn": ["arch:verify"],
+      "inputs": ["server/**", "shared/**", "scripts/**", "tsconfig*.json"],
+      "outputs": []
+    },
+    "lint": {
+      "outputs": []
+    },
+    "test": {
+      "dependsOn": ["arch:verify"],
+      "outputs": []
+    },
+    "build:web": {
+      "dependsOn": ["arch:verify", "typecheck:web", "typecheck:sw"],
+      "inputs": [
+        "src/**",
+        "shared/**",
+        "public/**",
+        "index.html",
+        "vite.config.ts",
+        "tsconfig*.json"
+      ],
+      "outputs": ["dist/**"]
+    },
+    "build:server": {
+      "dependsOn": ["arch:verify", "typecheck:server"],
+      "inputs": [
+        "server/**",
+        "shared/**",
+        "scripts/build-server.ts",
+        "scripts/backup-postgres.ts",
+        "scripts/restore-postgres.ts",
+        "scripts/lib/**",
+        "tsconfig*.json"
+      ],
+      "outputs": ["dist-server/**"]
+    },
+    "dev": {
+      "cache": false,
+      "persistent": true
+    }
+  }
+}

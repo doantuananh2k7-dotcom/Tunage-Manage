@@ -1,0 +1,147 @@
+name: Tanage Build & Deploy
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+concurrency:
+  group: deploy-production
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+  packages: write
+
+jobs:
+  build-and-push:
+    name: Build & Push Multi-Arch GHCR Image
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    outputs:
+      image_ref: ${{ steps.emit.outputs.image_ref }}
+      build_sha: ${{ steps.emit.outputs.build_sha }}
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Resolve build metadata
+        id: build_meta
+        run: |
+          SHORT_SHA="${GITHUB_SHA::12}"
+          BUILD_TIME="$(date -u +%Y-%m-%dT%H:%M:%SZ)"
+          echo "build_sha=${SHORT_SHA}" >> "$GITHUB_OUTPUT"
+          echo "build_time=${BUILD_TIME}" >> "$GITHUB_OUTPUT"
+
+      - name: Set up QEMU (for linux/arm64 Oracle Ampere A1 builds)
+        uses: docker/setup-qemu-action@v3
+
+      - name: Set up Docker Buildx
+        uses: docker/setup-buildx-action@v3
+
+      - name: Log in to GitHub Container Registry (ghcr.io)
+        uses: docker/login-action@v3
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Extract Docker metadata (tags & labels)
+        id: meta
+        uses: docker/metadata-action@v5
+        with:
+          images: ghcr.io/${{ github.repository }}
+          tags: |
+            type=sha,prefix=sha-,format=short
+            type=raw,value=latest,enable={{is_default_branch}}
+
+      - name: Build and push production image to ghcr.io
+        id: push
+        uses: docker/build-push-action@v6
+        with:
+          context: .
+          platforms: ${{ vars.DEPLOY_PLATFORM || 'linux/arm64' }}
+          push: true
+          tags: ${{ steps.meta.outputs.tags }}
+          labels: ${{ steps.meta.outputs.labels }}
+          build-args: |
+            TANAGE_BUILD_SHA=${{ steps.build_meta.outputs.build_sha }}
+            TANAGE_BUILD_TIME=${{ steps.build_meta.outputs.build_time }}
+            VITE_SENTRY_DSN=${{ vars.VITE_SENTRY_DSN || '' }}
+          cache-from: type=gha
+          cache-to: type=gha,mode=max
+
+      - name: Emit immutable digest-pinned image reference
+        id: emit
+        run: |
+          LOWER_REPO="$(echo "${GITHUB_REPOSITORY}" | tr '[:upper:]' '[:lower:]')"
+          echo "image_ref=ghcr.io/${LOWER_REPO}@${{ steps.push.outputs.digest }}" >> "$GITHUB_OUTPUT"
+          echo "build_sha=${{ steps.build_meta.outputs.build_sha }}" >> "$GITHUB_OUTPUT"
+
+  deploy-vps:
+    name: Zero-Downtime VPS Deploy with Auto-Rollback
+    runs-on: ubuntu-latest
+    needs: build-and-push
+    timeout-minutes: 15
+
+    steps:
+      - name: Checkout deployment manifests
+        uses: actions/checkout@v4
+
+      - name: Check VPS SSH secret configuration
+        id: check_vps
+        env:
+          VPS_SSH_HOST: ${{ secrets.VPS_SSH_HOST }}
+        run: |
+          if [[ -z "${VPS_SSH_HOST}" ]]; then
+            echo "configured=false" >> "$GITHUB_OUTPUT"
+            {
+              echo "### GHCR Image Published — VPS Deploy Skipped"
+              echo ""
+              echo "Image \`${{ needs.build-and-push.outputs.image_ref }}\` was built and pushed to \`ghcr.io\`."
+              echo "Configure \`VPS_SSH_HOST\`, \`VPS_SSH_USER\`, and \`VPS_SSH_KEY\` in GitHub Actions Secrets to activate automatic Oracle Cloud VPS deployment."
+            } >> "$GITHUB_STEP_SUMMARY"
+          else
+            echo "configured=true" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Sync Compose/Caddy/Scripts & trigger auto-rollback deploy on VPS
+        if: steps.check_vps.outputs.configured == 'true'
+        env:
+          VPS_SSH_HOST: ${{ secrets.VPS_SSH_HOST }}
+          VPS_SSH_USER: ${{ secrets.VPS_SSH_USER }}
+          VPS_SSH_KEY: ${{ secrets.VPS_SSH_KEY }}
+          VPS_SSH_PORT: ${{ secrets.VPS_SSH_PORT || '22' }}
+          VPS_DEPLOY_DIR: ${{ vars.VPS_DEPLOY_DIR || '/opt/tanage' }}
+          GHCR_ACTOR: ${{ github.actor }}
+          GHCR_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          IMAGE_REF: ${{ needs.build-and-push.outputs.image_ref }}
+          BUILD_SHA: ${{ needs.build-and-push.outputs.build_sha }}
+        run: |
+          set -euo pipefail
+          mkdir -p ~/.ssh
+          chmod 700 ~/.ssh
+          printf '%s\n' "$VPS_SSH_KEY" > ~/.ssh/tanage_deploy_key
+          chmod 600 ~/.ssh/tanage_deploy_key
+
+          SSH_OPTS=(-i ~/.ssh/tanage_deploy_key -p "${VPS_SSH_PORT}" -o StrictHostKeyChecking=accept-new -o BatchMode=yes)
+          SCP_OPTS=(-i ~/.ssh/tanage_deploy_key -P "${VPS_SSH_PORT}" -o StrictHostKeyChecking=accept-new -o BatchMode=yes)
+          REMOTE="${VPS_SSH_USER}@${VPS_SSH_HOST}"
+
+          ssh "${SSH_OPTS[@]}" "$REMOTE" "mkdir -p '${VPS_DEPLOY_DIR}/infra/caddy' '${VPS_DEPLOY_DIR}/scripts'"
+
+          scp "${SCP_OPTS[@]}" docker-compose.prod.yml "${REMOTE}:${VPS_DEPLOY_DIR}/docker-compose.prod.yml"
+          scp "${SCP_OPTS[@]}" infra/caddy/Caddyfile "${REMOTE}:${VPS_DEPLOY_DIR}/infra/caddy/Caddyfile"
+          scp "${SCP_OPTS[@]}" scripts/deploy-vps.sh scripts/restore-postgres.sh "${REMOTE}:${VPS_DEPLOY_DIR}/scripts/"
+
+          # Authenticate ghcr.io on VPS with short-lived GITHUB_TOKEN (works for Private repos too!)
+          printf '%s\n' "$GHCR_TOKEN" | ssh "${SSH_OPTS[@]}" "$REMOTE" \
+            "docker login ghcr.io -u '${GHCR_ACTOR}' --password-stdin"
+
+          ssh "${SSH_OPTS[@]}" "$REMOTE" \
+            "chmod +x '${VPS_DEPLOY_DIR}/scripts/deploy-vps.sh' '${VPS_DEPLOY_DIR}/scripts/restore-postgres.sh' && TANAGE_DEPLOY_DIR='${VPS_DEPLOY_DIR}' bash '${VPS_DEPLOY_DIR}/scripts/deploy-vps.sh' '${IMAGE_REF}' '${BUILD_SHA}'"
+
+      - name: Clean up ephemeral SSH deploy key
+        if: always() && steps.check_vps.outputs.configured == 'true'
+        run: rm -f ~/.ssh/tanage_deploy_key

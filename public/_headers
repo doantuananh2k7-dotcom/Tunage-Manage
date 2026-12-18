@@ -1,0 +1,79 @@
+# ==============================================================================
+# Tanage PWA Production HTTP Cache & Security Headers
+# Format: Cloudflare Pages / Netlify (_headers)
+# ==============================================================================
+
+/*
+  Strict-Transport-Security: max-age=31536000; includeSubDomains
+  X-Content-Type-Options: nosniff
+  Referrer-Policy: strict-origin-when-cross-origin
+  X-Frame-Options: DENY
+  Permissions-Policy: camera=(self), microphone=(), geolocation=()
+  Content-Security-Policy: default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https://*.r2.cloudflarestorage.com; media-src 'self' blob: https://*.r2.cloudflarestorage.com; connect-src 'self' https://*.r2.cloudflarestorage.com https://*.ingest.sentry.io https://*.ingest.us.sentry.io https://*.ingest.de.sentry.io; worker-src 'self'; manifest-src 'self'; font-src 'self' data:; object-src 'none'; frame-ancestors 'none'; base-uri 'self'; form-action 'self'
+
+# Entry HTML, Service Worker, Workbox runtime, theme boot & Web App Manifest MUST never stale-cache
+/
+  Cache-Control: no-cache, no-store, must-revalidate
+
+/index.html
+  Cache-Control: no-cache, no-store, must-revalidate
+
+/theme-boot.js
+  Cache-Control: no-cache, no-store, must-revalidate
+
+/sw.js
+  Cache-Control: no-cache, no-store, must-revalidate
+  Service-Worker-Allowed: /
+
+/workbox-*.js
+  Cache-Control: no-cache, no-store, must-revalidate
+
+/manifest.webmanifest
+  Cache-Control: no-cache, no-store, must-revalidate
+  Content-Type: application/manifest+json; charset=utf-8
+
+# Brand icons & iOS splash screens: always revalidate ETag so 1-Command 3D Icon Swap takes effect immediately
+/pwa-*.png
+  Cache-Control: public, max-age=0, must-revalidate
+
+/maskable-icon-*.png
+  Cache-Control: public, max-age=0, must-revalidate
+
+/apple-touch-icon*.png
+  Cache-Control: public, max-age=0, must-revalidate
+
+/apple-splash-*.png
+  Cache-Control: public, max-age=0, must-revalidate
+
+/favicon.ico
+  Cache-Control: public, max-age=0, must-revalidate
+
+# Fingerprinted Vite chunks & self-hosted .woff2 fonts: immutable 1-year cache
+/assets/*
+  Cache-Control: public, max-age=31536000, immutable
+
+# ==============================================================================
+# Equivalent Nginx snippet (copy into server {} block when self-hosting):
+# ------------------------------------------------------------------------------
+# location ~* ^/(index\.html|sw\.js|workbox-.*\.js|manifest\.webmanifest)?$ {
+#     add_header Cache-Control "no-cache, no-store, must-revalidate" always;
+# }
+# location ~* ^/(pwa-.*\.png|maskable-icon-.*\.png|apple-touch-icon.*\.png|apple-splash-.*\.png|favicon\.ico)$ {
+#     add_header Cache-Control "public, max-age=0, must-revalidate" always;
+# }
+# location /assets/ {
+#     add_header Cache-Control "public, max-age=31536000, immutable" always;
+# }
+# location / {
+#     try_files $uri $uri/ /index.html;
+# }
+# ==============================================================================
+# Equivalent Caddyfile snippet:
+# ------------------------------------------------------------------------------
+# @noCache path / /index.html /sw.js /workbox-*.js /manifest.webmanifest
+# header @noCache Cache-Control "no-cache, no-store, must-revalidate"
+# @pwaIcons path /pwa-*.png /maskable-icon-*.png /apple-touch-icon*.png /apple-splash-*.png /favicon.ico
+# header @pwaIcons Cache-Control "public, max-age=0, must-revalidate"
+# @immutableAssets path /assets/*
+# header @immutableAssets Cache-Control "public, max-age=31536000, immutable"
+# ==============================================================================

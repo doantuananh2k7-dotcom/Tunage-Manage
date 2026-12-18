@@ -1,0 +1,1 @@
+ALTER TABLE "tutoring_classes" ADD COLUMN "recurring_slots" jsonb DEFAULT '[]'::jsonb NOT NULL;

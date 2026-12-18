@@ -1,0 +1,116 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024" width="1024" height="1024" fill="none">
+  <defs>
+    <!-- Executive Imperial Emerald monolith surface -->
+    <linearGradient id="tanage-bg" x1="128" y1="96" x2="896" y2="928" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#1B5D46" />
+      <stop offset="46%" stop-color="#103B2C" />
+      <stop offset="100%" stop-color="#091D16" />
+    </linearGradient>
+
+    <!-- Soft top-left emerald sheen -->
+    <radialGradient id="tanage-aura" cx="0.32" cy="0.24" r="0.72">
+      <stop offset="0%" stop-color="#2E8B6B" stop-opacity="0.48" />
+      <stop offset="52%" stop-color="#103B2C" stop-opacity="0.10" />
+      <stop offset="100%" stop-color="#071510" stop-opacity="0" />
+    </radialGradient>
+
+    <!-- Crisp jewel rim highlight -->
+    <linearGradient id="tanage-rim" x1="140" y1="80" x2="884" y2="944" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#C6F432" stop-opacity="0.58" />
+      <stop offset="45%" stop-color="#ECC96B" stop-opacity="0.22" />
+      <stop offset="100%" stop-color="#1F634B" stop-opacity="0.52" />
+    </linearGradient>
+
+    <!-- Electric Lime kinetic top bar -->
+    <linearGradient id="tanage-lime" x1="252" y1="274" x2="772" y2="394" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#E0FC78" />
+      <stop offset="50%" stop-color="#C6F432" />
+      <stop offset="100%" stop-color="#9BD618" />
+    </linearGradient>
+
+    <!-- Metallic Champagne Gold horology accent -->
+    <linearGradient id="tanage-gold" x1="452" y1="436" x2="736" y2="790" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#F8E3A5" />
+      <stop offset="50%" stop-color="#ECC96B" />
+      <stop offset="100%" stop-color="#B98E2E" />
+    </linearGradient>
+
+    <!-- Sculpted pearlescent monogram stem -->
+    <linearGradient id="tanage-stem" x1="448" y1="372" x2="576" y2="788" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#F7FCF9" />
+      <stop offset="60%" stop-color="#D7EBE2" />
+      <stop offset="100%" stop-color="#A0C6B7" />
+    </linearGradient>
+
+    <clipPath id="tanage-squircle">
+      <rect x="44" y="44" width="936" height="936" rx="228" />
+    </clipPath>
+  </defs>
+
+  <!-- Sculpted Emerald Squircle Emblem -->
+  <g clip-path="url(#tanage-squircle)">
+    <rect x="44" y="44" width="936" height="936" fill="url(#tanage-bg)" />
+    <rect x="44" y="44" width="936" height="936" fill="url(#tanage-aura)" />
+    <!-- Subtle architectural diagonal shadow plane -->
+    <path d="M44 636 L980 236 L980 980 L44 980 Z" fill="#06120E" fill-opacity="0.34" />
+  </g>
+
+  <!-- Crisp metallic emerald-lime bevel rim -->
+  <rect
+    x="52"
+    y="52"
+    width="920"
+    height="920"
+    rx="220"
+    stroke="url(#tanage-rim)"
+    stroke-width="14"
+  />
+
+  <!-- Inner precision chronometer ring -->
+  <circle
+    cx="512"
+    cy="512"
+    r="344"
+    stroke="#EAF3EE"
+    stroke-opacity="0.12"
+    stroke-width="6"
+  />
+  <path
+    d="M 252 288 A 344 344 0 0 1 772 288"
+    stroke="#C6F432"
+    stroke-width="10"
+    stroke-linecap="round"
+    stroke-opacity="0.78"
+  />
+  <path
+    d="M 736 774 A 344 344 0 0 1 288 774"
+    stroke="#ECC96B"
+    stroke-width="8"
+    stroke-linecap="round"
+    stroke-opacity="0.68"
+  />
+
+  <!-- Soft depth cast shadow behind T monogram -->
+  <path
+    d="M 272 308 H 752 L 716 404 H 568 V 758 L 456 792 V 404 H 308 Z"
+    fill="#05100C"
+    fill-opacity="0.46"
+    transform="translate(0 20)"
+  />
+
+  <!-- Vertical sculptural stem of stylized T -->
+  <path d="M 456 382 H 568 V 748 L 456 784 Z" fill="url(#tanage-stem)" />
+  <path d="M 512 382 H 568 V 748 L 512 766 Z" fill="#103B2C" fill-opacity="0.22" />
+
+  <!-- Electric Lime kinetic crossbar -->
+  <path d="M 264 286 H 760 L 724 388 H 300 Z" fill="url(#tanage-lime)" />
+  <path d="M 288 302 H 736 L 728 322 H 296 Z" fill="#F8FFDB" fill-opacity="0.64" />
+
+  <!-- Champagne Gold teaching & time-block precision accents -->
+  <path d="M 604 432 H 726 L 698 504 H 604 Z" fill="url(#tanage-gold)" />
+  <path d="M 456 714 L 568 680 V 748 L 456 784 Z" fill="url(#tanage-gold)" />
+
+  <!-- Chronometer dial index nodes -->
+  <circle cx="712" cy="248" r="14" fill="#C6F432" />
+  <circle cx="312" cy="776" r="10" fill="#ECC96B" fill-opacity="0.9" />
+</svg>

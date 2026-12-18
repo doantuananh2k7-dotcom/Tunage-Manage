@@ -1,0 +1,20 @@
+# Dependencies & build output
+node_modules/
+dist/
+dist-server/
+.turbo/
+*.tsbuildinfo
+
+# Tanage server runtime journal, Better Auth SQLite, Layer 6 jobs/VAPID & local LAN mkcert certificates
+.data/
+.data/*.sqlite*
+.data/tanage-vapid.json
+.certs/
+
+# Local environment overrides & editor files
+.env
+.env.*
+!.env.example
+!.env.production.example
+.DS_Store
+Thumbs.db

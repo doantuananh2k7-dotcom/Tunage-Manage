@@ -1,0 +1,21 @@
+# Build & runtime artifacts
+node_modules/
+dist/
+dist-server/
+.turbo/
+*.tsbuildinfo
+
+# Local secrets & runtime data (NEVER bake into container image)
+.env
+.env.*
+.data/
+.certs/
+
+# VCS, CI, docs & host infra configs
+.git/
+.github/
+docs/
+infra/
+*.log
+.DS_Store
+Thumbs.db
