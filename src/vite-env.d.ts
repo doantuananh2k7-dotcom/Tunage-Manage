@@ -5,6 +5,7 @@ interface ImportMetaEnv {
   readonly VITE_SENTRY_ENVIRONMENT?: string;
   readonly VITE_LAN_HTTPS?: string;
   readonly VITE_PWA_DEV?: string;
+  readonly VITE_DEFAULT_TRANSPORT_MODE?: string;
 }
 
 interface ImportMeta {

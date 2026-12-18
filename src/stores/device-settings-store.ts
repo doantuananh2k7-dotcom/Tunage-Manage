@@ -66,6 +66,11 @@ export interface DeviceSettingsStore extends DeviceSettingsData {
   }) => void;
 }
 
+const INITIAL_SYNC_TRANSPORT_MODE: SyncTransportMode =
+  import.meta.env.VITE_DEFAULT_TRANSPORT_MODE === "loopback"
+    ? "loopback"
+    : "hono_rpc";
+
 const DEFAULT_DEVICE_SETTINGS: DeviceSettingsData = {
   displayName: "Bạn",
   waterGoalMl: 2000,
@@ -73,7 +78,7 @@ const DEFAULT_DEVICE_SETTINGS: DeviceSettingsData = {
   gpuSaverMode: false,
   showSkeletonPreview: false,
   simulatedOffline: false,
-  syncTransportMode: "hono_rpc",
+  syncTransportMode: INITIAL_SYNC_TRANSPORT_MODE,
   isLocked: false,
   customPinEnabled: false,
   isDefaultDemoPin: true,
