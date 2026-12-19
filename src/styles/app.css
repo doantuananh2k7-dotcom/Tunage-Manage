@@ -377,8 +377,362 @@
   .tanage-skeleton-shimmer,
   #tanage-app-canvas,
   .tanage-drawer-popup,
-  .tanage-drawer-backdrop {
+  .tanage-drawer-backdrop,
+  .tanage-radar-ring,
+  .tanage-welcome-emblem,
+  .tanage-welcome-text,
+  .tanage-welcome-aura,
+  .ta-bot-root,
+  .ta-bot-root * {
     animation: none !important;
     transition-duration: 1ms !important;
   }
+}
+
+/* ============================================================================
+ * Auth GPU-Only 60fps Animations (Privacy-First Face ID Radar & Post-Login Welcome)
+ * ========================================================================== */
+@keyframes tanage-radar-pulse {
+  0% {
+    transform: scale(0.76);
+    opacity: 0.72;
+  }
+  70% {
+    transform: scale(1.42);
+    opacity: 0.14;
+  }
+  100% {
+    transform: scale(1.56);
+    opacity: 0;
+  }
+}
+
+@keyframes tanage-radar-sweep {
+  0% {
+    transform: rotate(0deg);
+  }
+  100% {
+    transform: rotate(360deg);
+  }
+}
+
+.tanage-radar-ring {
+  animation: tanage-radar-pulse 2.2s cubic-bezier(0.22, 1, 0.36, 1) infinite;
+  will-change: transform, opacity;
+}
+
+.tanage-radar-sweep {
+  animation: tanage-radar-sweep 2.8s linear infinite;
+  will-change: transform;
+}
+
+@keyframes tanage-welcome-emblem-in {
+  0% {
+    transform: perspective(900px) translateY(22px) scale(0.76) rotateX(18deg) rotateY(-12deg);
+    opacity: 0;
+  }
+  45% {
+    transform: perspective(900px) translateY(-4px) scale(1.04) rotateX(-4deg) rotateY(4deg);
+    opacity: 1;
+  }
+  100% {
+    transform: perspective(900px) translateY(0px) scale(1) rotateX(0deg) rotateY(0deg);
+    opacity: 1;
+  }
+}
+
+@keyframes tanage-welcome-aura-breathe {
+  0%,
+  100% {
+    transform: scale(0.95);
+    opacity: 0.45;
+  }
+  50% {
+    transform: scale(1.08);
+    opacity: 0.85;
+  }
+}
+
+@keyframes tanage-welcome-text-in {
+  0% {
+    transform: translateY(14px);
+    opacity: 0;
+  }
+  100% {
+    transform: translateY(0);
+    opacity: 1;
+  }
+}
+
+.tanage-welcome-emblem {
+  animation: tanage-welcome-emblem-in 0.85s cubic-bezier(0.22, 1, 0.36, 1) both;
+  will-change: transform, opacity;
+}
+
+.tanage-welcome-aura {
+  animation: tanage-welcome-aura-breathe 2.4s ease-in-out infinite;
+  will-change: transform, opacity;
+}
+
+.tanage-welcome-text {
+  animation: tanage-welcome-text-in 0.65s cubic-bezier(0.22, 1, 0.36, 1) 0.25s both;
+  will-change: transform, opacity;
+}
+
+/* ============================================================================
+ * TA-Bot 3D Porcelain Robot Mascot — 60fps Pure GPU Joint Animations
+ * Strictly `transform` & `opacity` ONLY (ZERO filter: blur, ZERO WebGL).
+ * ========================================================================== */
+@keyframes ta-bot-float-sine {
+  0%,
+  100% {
+    transform: translateY(0px);
+  }
+  50% {
+    transform: translateY(-4.5px);
+  }
+}
+
+@keyframes ta-bot-shadow-breathe {
+  0%,
+  100% {
+    transform: scaleX(1);
+    opacity: 0.92;
+  }
+  50% {
+    transform: scaleX(0.86);
+    opacity: 0.56;
+  }
+}
+
+@keyframes ta-bot-head-idle {
+  0%,
+  100% {
+    transform: rotate(0deg);
+  }
+  30% {
+    transform: rotate(-2.2deg);
+  }
+  70% {
+    transform: rotate(2deg);
+  }
+}
+
+@keyframes ta-bot-head-alert {
+  0%,
+  100% {
+    transform: rotate(0deg);
+  }
+  18% {
+    transform: rotate(-4.5deg);
+  }
+  36% {
+    transform: rotate(4.2deg);
+  }
+  54% {
+    transform: rotate(-2.8deg);
+  }
+  72% {
+    transform: rotate(2deg);
+  }
+}
+
+@keyframes ta-bot-tassel-sway {
+  0%,
+  100% {
+    transform: rotate(0deg);
+  }
+  50% {
+    transform: rotate(5.5deg);
+  }
+}
+
+@keyframes ta-bot-eye-blink {
+  0%,
+  91%,
+  100% {
+    transform: scaleY(1);
+  }
+  94.5% {
+    transform: scaleY(0.08);
+  }
+  97.5% {
+    transform: scaleY(1);
+  }
+}
+
+@keyframes ta-bot-pupil-scan {
+  0%,
+  100% {
+    transform: translateX(-3.2px);
+  }
+  50% {
+    transform: translateX(3.2px);
+  }
+}
+
+@keyframes ta-bot-lens-glint-sweep {
+  0% {
+    transform: translateX(-8px);
+    opacity: 0;
+  }
+  35% {
+    opacity: 0.72;
+  }
+  70% {
+    transform: translateX(8px);
+    opacity: 0;
+  }
+  100% {
+    transform: translateX(8px);
+    opacity: 0;
+  }
+}
+
+@keyframes ta-bot-arm-wave-idle {
+  0%,
+  100% {
+    transform: rotate(0deg);
+  }
+  45% {
+    transform: rotate(7.5deg);
+  }
+  65% {
+    transform: rotate(-2.5deg);
+  }
+}
+
+@keyframes ta-bot-arm-wave-happy {
+  0%,
+  100% {
+    transform: rotate(-4deg);
+  }
+  25% {
+    transform: rotate(15deg);
+  }
+  50% {
+    transform: rotate(-5deg);
+  }
+  75% {
+    transform: rotate(13deg);
+  }
+}
+
+@keyframes ta-bot-led-pulse {
+  0%,
+  100% {
+    opacity: 0.55;
+  }
+  50% {
+    opacity: 1;
+  }
+}
+
+@keyframes ta-bot-shield-happy {
+  0%,
+  100% {
+    transform: scale(1);
+  }
+  50% {
+    transform: scale(1.06);
+  }
+}
+
+.ta-bot-float {
+  animation: ta-bot-float-sine 3.4s ease-in-out infinite;
+  will-change: transform;
+}
+
+.ta-bot-root[data-bot-variant="header"] .ta-bot-float,
+.ta-bot-root[data-bot-variant="avatar"] .ta-bot-float {
+  animation-duration: 4.2s;
+}
+
+.ta-bot-shadow {
+  transform-origin: 100px 200px;
+  animation: ta-bot-shadow-breathe 3.4s ease-in-out infinite;
+  will-change: transform, opacity;
+}
+
+.ta-bot-head {
+  transform-origin: 100px 124px;
+  transition: transform 240ms cubic-bezier(0.22, 1, 0.36, 1);
+  will-change: transform;
+}
+
+.ta-bot-tassel {
+  transform-origin: 100px 24.5px;
+  animation: ta-bot-tassel-sway 3.8s ease-in-out infinite;
+  will-change: transform;
+}
+
+.ta-bot-eye-blink {
+  transform-origin: 100px 83px;
+  animation: ta-bot-eye-blink 4.6s ease-in-out infinite;
+  will-change: transform;
+}
+
+.ta-bot-arm-left {
+  transform-origin: 144px 144px;
+  animation: ta-bot-arm-wave-idle 3.6s ease-in-out infinite;
+  will-change: transform;
+}
+
+.ta-bot-shield {
+  transform-origin: 100px 168px;
+}
+
+/* Mood: idle */
+.ta-bot-root[data-bot-mood="idle"] .ta-bot-head {
+  animation: ta-bot-head-idle 5.6s ease-in-out infinite;
+}
+
+/* Mood: listening (focus input or image attached) */
+.ta-bot-root[data-bot-mood="listening"] .ta-bot-head {
+  transform: translateY(1.5px) scale(1.03) rotate(2.5deg);
+}
+
+.ta-bot-root[data-bot-mood="listening"] .ta-bot-led-pulse {
+  animation: ta-bot-led-pulse 1.3s ease-in-out infinite;
+}
+
+/* Mood: thinking (calling AI) */
+.ta-bot-root[data-bot-mood="thinking"] .ta-bot-head {
+  transform: rotate(-2deg);
+}
+
+.ta-bot-root[data-bot-mood="thinking"] .ta-bot-pupils {
+  animation: ta-bot-pupil-scan 1.35s ease-in-out infinite;
+  will-change: transform;
+}
+
+.ta-bot-root[data-bot-mood="thinking"] .ta-bot-lens-glint {
+  animation: ta-bot-lens-glint-sweep 1.5s ease-in-out infinite;
+  will-change: transform, opacity;
+}
+
+.ta-bot-root[data-bot-mood="thinking"] .ta-bot-led-pulse {
+  animation: ta-bot-led-pulse 0.85s ease-in-out infinite;
+}
+
+/* Mood: happy (reply or save succeeded) */
+.ta-bot-root[data-bot-mood="happy"] .ta-bot-arm-left {
+  animation: ta-bot-arm-wave-happy 1.05s cubic-bezier(0.34, 1.56, 0.64, 1) infinite;
+}
+
+.ta-bot-root[data-bot-mood="happy"] .ta-bot-tassel {
+  animation: ta-bot-tassel-sway 1.4s ease-in-out infinite;
+}
+
+.ta-bot-root[data-bot-mood="happy"] .ta-bot-shield {
+  animation: ta-bot-shield-happy 1.6s ease-in-out infinite;
+}
+
+/* Mood: alert (warning or error) */
+.ta-bot-root[data-bot-mood="alert"] .ta-bot-head {
+  animation: ta-bot-head-alert 2.2s ease-in-out infinite;
+}
+
+.ta-bot-root[data-bot-mood="alert"] .ta-bot-led-pulse {
+  animation: ta-bot-led-pulse 0.75s ease-in-out infinite;
 }

@@ -55,6 +55,7 @@ import type {
   SpotlightSearchResult,
   SpotlightSearchSheetHandle,
 } from "@/components/ui/spotlight-search-sheet";
+import { BotMascot } from "@/features/chat/BotMascot";
 import {
   dismissVirtualKeyboard,
   useVisualViewportKeyboard,
@@ -85,6 +86,7 @@ import {
   type NotificationTargetLink,
 } from "@/stores/notification-center-store";
 import { useUIShellStore } from "@/stores/ui-shell-store";
+import type { SettingsSectionId } from "@/stores/ui-shell-store";
 import type { QuickCaptureMode } from "@/types/domain";
 
 const loadRoutineView = () =>
@@ -147,6 +149,11 @@ const PasskeyEnrollmentSheet = lazy(() =>
 const ReauthRequiredSheet = lazy(() =>
   import("@/features/auth-ui/reauth-required-sheet").then((m) => ({
     default: m.ReauthRequiredSheet,
+  })),
+);
+const TAChatSheet = lazy(() =>
+  import("@/features/chat/TAChatSheet").then((m) => ({
+    default: m.TAChatSheet,
   })),
 );
 
@@ -312,6 +319,8 @@ function AppShellInner({ shellRootRef }: AppShellInnerProps) {
   const setPushDrawerOpen = useUIShellStore((s) => s.setPushDrawerOpen);
   const iosGuideOpen = useUIShellStore((s) => s.iosGuideOpen);
   const setIosGuideOpen = useUIShellStore((s) => s.setIosGuideOpen);
+  const chatSheetOpen = useUIShellStore((s) => s.chatSheetOpen);
+  const setChatSheetOpen = useUIShellStore((s) => s.setChatSheetOpen);
   const spotlightOpen = useUIShellStore((s) => s.spotlightOpen);
   const setSpotlightOpen = useUIShellStore((s) => s.setSpotlightOpen);
   const createClassSignal = useUIShellStore((s) => s.createClassSignal);
@@ -340,6 +349,7 @@ function AppShellInner({ shellRootRef }: AppShellInnerProps) {
     settings: false,
     pushDrawer: false,
     iosGuide: false,
+    chatSheet: false,
   });
 
   useEffect(() => {
@@ -349,12 +359,14 @@ function AppShellInner({ shellRootRef }: AppShellInnerProps) {
       const nextSettings = prev.settings || settingsOpen;
       const nextPushDrawer = prev.pushDrawer || pushDrawerOpen;
       const nextIosGuide = prev.iosGuide || iosGuideOpen;
+      const nextChatSheet = prev.chatSheet || chatSheetOpen;
       if (
         nextQuickAdd === prev.quickAdd &&
         nextQuickCapture === prev.quickCapture &&
         nextSettings === prev.settings &&
         nextPushDrawer === prev.pushDrawer &&
-        nextIosGuide === prev.iosGuide
+        nextIosGuide === prev.iosGuide &&
+        nextChatSheet === prev.chatSheet
       ) {
         return prev;
       }
@@ -364,9 +376,11 @@ function AppShellInner({ shellRootRef }: AppShellInnerProps) {
         settings: nextSettings,
         pushDrawer: nextPushDrawer,
         iosGuide: nextIosGuide,
+        chatSheet: nextChatSheet,
       };
     });
   }, [
+    chatSheetOpen,
     iosGuideOpen,
     pushDrawerOpen,
     quickAddGridOpen,
@@ -621,6 +635,10 @@ function AppShellInner({ shellRootRef }: AppShellInnerProps) {
     () => setSettingsOpen(true, "sync"),
     [setSettingsOpen],
   );
+  const handleOpenSettingsSectionFromChat = useCallback(
+    (section: SettingsSectionId) => setSettingsOpen(true, section),
+    [setSettingsOpen],
+  );
   const handleOpenPushDrawer = useCallback(
     () => setPushDrawerOpen(true),
     [setPushDrawerOpen],
@@ -720,6 +738,26 @@ function AppShellInner({ shellRootRef }: AppShellInnerProps) {
                 syncTransportMode={syncTransportMode}
                 onOpen={handleOpenPushDrawer}
               />
+
+              {/* TA-Bot 3D AI Assistant Button — positioned directly left of Settings */}
+              <button
+                type="button"
+                onClick={() => {
+                  haptics.tick();
+                  setChatSheetOpen(true);
+                }}
+                aria-label="Mở Trợ lý AI TA-Bot"
+                className={cn(
+                  shellIconButtonVariants({ tone: "glass" }),
+                  "relative min-h-[44px] min-w-[44px] border-accent-lime/35 p-0 shadow-[0_0_0_1px_rgba(198,244,50,0.08)]",
+                )}
+              >
+                <BotMascot
+                  variant="header"
+                  mood={chatSheetOpen ? "listening" : "idle"}
+                  size={34}
+                />
+              </button>
 
               <button
                 type="button"
@@ -1042,6 +1080,15 @@ function AppShellInner({ shellRootRef }: AppShellInnerProps) {
             open={iosGuideOpen}
             onOpenChange={setIosGuideOpen}
             onSnooze={snoozeInstallPrompt}
+          />
+        )}
+
+        {(mountedOverlays.chatSheet || chatSheetOpen) && (
+          <TAChatSheet
+            open={chatSheetOpen}
+            activeTab={activeTab}
+            onOpenChange={setChatSheetOpen}
+            onOpenSettingsSection={handleOpenSettingsSectionFromChat}
           />
         )}
 

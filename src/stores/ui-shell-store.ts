@@ -49,6 +49,7 @@ export interface UIShellState {
   readonly settingsInitialSection: SettingsSectionId | null;
   readonly pushDrawerOpen: boolean;
   readonly iosGuideOpen: boolean;
+  readonly chatSheetOpen: boolean;
   readonly createClassSignal: number;
   readonly draftResetNonce: number;
   readonly filterChips: Record<string, string>;
@@ -77,6 +78,7 @@ export interface UIShellState {
   ) => void;
   readonly setPushDrawerOpen: (open: boolean) => void;
   readonly setIosGuideOpen: (open: boolean) => void;
+  readonly setChatSheetOpen: (open: boolean) => void;
   readonly triggerCreateClassSignal: () => void;
   readonly setFilterChip: (scope: string, value: string) => void;
   readonly resetForAccountPurge: () => void;
@@ -111,6 +113,7 @@ export const useUIShellStore = create<UIShellState>((set) => ({
   settingsInitialSection: null,
   pushDrawerOpen: false,
   iosGuideOpen: false,
+  chatSheetOpen: false,
   createClassSignal: 0,
   draftResetNonce: 0,
   filterChips: {},
@@ -206,6 +209,8 @@ export const useUIShellStore = create<UIShellState>((set) => ({
 
   setIosGuideOpen: (open) => set({ iosGuideOpen: open }),
 
+  setChatSheetOpen: (open) => set({ chatSheetOpen: open }),
+
   triggerCreateClassSignal: () =>
     set((state) => ({ createClassSignal: state.createClassSignal + 1 })),
 
@@ -243,6 +248,7 @@ export const useUIShellStore = create<UIShellState>((set) => ({
       settingsInitialSection: null,
       pushDrawerOpen: false,
       iosGuideOpen: false,
+      chatSheetOpen: false,
       createClassSignal: 0,
       draftResetNonce: state.draftResetNonce + 1,
       filterChips: {},

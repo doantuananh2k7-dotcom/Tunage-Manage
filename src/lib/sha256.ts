@@ -42,7 +42,7 @@ function encodeUtf8(input: string): Uint8Array {
   return new Uint8Array(bytes);
 }
 
-export function sha256HexBytesSync(data: Uint8Array): string {
+export function sha256BytesSync(data: Uint8Array): Uint8Array {
   const bitLen = data.length * 8;
   const paddedLen = Math.ceil((data.length + 9) / 64) * 64;
   const padded = new Uint8Array(paddedLen);
@@ -115,9 +115,26 @@ export function sha256HexBytesSync(data: Uint8Array): string {
     h7 = (h7 + h) >>> 0;
   }
 
-  return [h0, h1, h2, h3, h4, h5, h6, h7]
-    .map((word) => word.toString(16).padStart(8, "0"))
-    .join("");
+  const out = new Uint8Array(32);
+  const outView = new DataView(out.buffer);
+  outView.setUint32(0, h0, false);
+  outView.setUint32(4, h1, false);
+  outView.setUint32(8, h2, false);
+  outView.setUint32(12, h3, false);
+  outView.setUint32(16, h4, false);
+  outView.setUint32(20, h5, false);
+  outView.setUint32(24, h6, false);
+  outView.setUint32(28, h7, false);
+  return out;
+}
+
+export function sha256HexBytesSync(data: Uint8Array): string {
+  const digest = sha256BytesSync(data);
+  let hex = "";
+  for (let i = 0; i < digest.length; i += 1) {
+    hex += digest[i]!.toString(16).padStart(2, "0");
+  }
+  return hex;
 }
 
 export function sha256HexSync(input: string): string {

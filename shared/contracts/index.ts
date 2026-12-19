@@ -6,3 +6,4 @@ export * from "./realtime.schema";
 export * from "./auth.schema";
 export * from "./push.schema";
 export * from "./telemetry.schema";
+export * from "./chat.schema";

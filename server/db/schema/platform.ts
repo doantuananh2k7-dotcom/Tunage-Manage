@@ -105,6 +105,38 @@ export const rateLimitWindows = pgTable(
   (table) => [index("rate_limit_windows_reset_idx").on(table.resetAtMs)],
 );
 
+export const authRatelimit = pgTable(
+  "auth_ratelimit",
+  {
+    bucketKey: text("bucket_key").primaryKey(),
+    failedAttempts: integer("failed_attempts").notNull().default(0),
+    windowStartedAtMs: bigint("window_started_at_ms", {
+      mode: "number",
+    }).notNull(),
+    lockedUntilMs: bigint("locked_until_ms", { mode: "number" })
+      .notNull()
+      .default(0),
+    updatedAtMs: bigint("updated_at_ms", { mode: "number" }).notNull(),
+  },
+  (table) => [
+    index("auth_ratelimit_locked_until_idx").on(table.lockedUntilMs),
+  ],
+);
+
+export const chatRatelimit = pgTable(
+  "chat_ratelimit",
+  {
+    bucketKey: text("bucket_key").primaryKey(),
+    requestCount: integer("request_count").notNull().default(0),
+    windowStartedAtMs: bigint("window_started_at_ms", {
+      mode: "number",
+    }).notNull(),
+    resetAtMs: bigint("reset_at_ms", { mode: "number" }).notNull(),
+    updatedAtMs: bigint("updated_at_ms", { mode: "number" }).notNull(),
+  },
+  (table) => [index("chat_ratelimit_reset_at_idx").on(table.resetAtMs)],
+);
+
 export const appSystemMeta = pgTable("app_system_meta", {
   key: text("key").primaryKey(),
   value: text("value").notNull(),
@@ -116,5 +148,7 @@ export const platformSchema = {
   pushSubscriptions,
   backgroundJobs,
   rateLimitWindows,
+  authRatelimit,
+  chatRatelimit,
   appSystemMeta,
 } as const;

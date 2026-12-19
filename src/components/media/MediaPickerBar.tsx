@@ -2,6 +2,7 @@ import { useRef, useState } from "react";
 import type { ChangeEvent } from "react";
 import { Camera, Loader2, Paperclip } from "lucide-react";
 import { toast } from "sonner";
+import { grantFilePickerGrace } from "@/auth/appLock";
 import type { MediaParentModule } from "@/db/tanage-db";
 import { cn } from "@/lib/cn";
 import { haptics } from "@/lib/haptics";
@@ -97,6 +98,7 @@ export function MediaPickerBar({
         disabled={isProcessing}
         onClick={() => {
           haptics.tick();
+          grantFilePickerGrace();
           cameraInputRef.current?.click();
         }}
         className={cn(
@@ -117,6 +119,7 @@ export function MediaPickerBar({
         disabled={isProcessing}
         onClick={() => {
           haptics.tick();
+          grantFilePickerGrace();
           fileInputRef.current?.click();
         }}
         className={cn(

@@ -15,6 +15,20 @@
       "when": 1797598727337,
       "tag": "0001_omniscient_talos",
       "breakpoints": true
+    },
+    {
+      "idx": 2,
+      "version": "7",
+      "when": 1797650000000,
+      "tag": "0002_auth_ratelimit",
+      "breakpoints": true
+    },
+    {
+      "idx": 3,
+      "version": "7",
+      "when": 1797700000000,
+      "tag": "0003_chat_ratelimit",
+      "breakpoints": true
     }
   ]
 }

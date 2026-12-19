@@ -26,6 +26,7 @@ export interface DeviceSettingsData {
   readonly waterGoalMl: number;
   readonly hapticsEnabled: boolean;
   readonly gpuSaverMode: boolean;
+  readonly privacyMode: boolean;
   readonly showSkeletonPreview: boolean;
   readonly simulatedOffline: boolean;
   readonly syncTransportMode: SyncTransportMode;
@@ -43,6 +44,7 @@ export interface DeviceSettingsStore extends DeviceSettingsData {
   readonly setWaterGoalMl: (goalMl: number) => void;
   readonly setHapticsEnabled: (enabled: boolean) => void;
   readonly setGpuSaverMode: (enabled: boolean) => void;
+  readonly setPrivacyMode: (enabled: boolean) => void;
   readonly setShowSkeletonPreview: (enabled: boolean) => void;
   readonly setSimulatedOffline: (offline: boolean) => void;
   readonly setSyncTransportMode: (mode: SyncTransportMode) => void;
@@ -76,6 +78,7 @@ const DEFAULT_DEVICE_SETTINGS: DeviceSettingsData = {
   waterGoalMl: 2000,
   hapticsEnabled: true,
   gpuSaverMode: false,
+  privacyMode: false,
   showSkeletonPreview: false,
   simulatedOffline: false,
   syncTransportMode: INITIAL_SYNC_TRANSPORT_MODE,
@@ -112,6 +115,8 @@ export const useDeviceSettingsStore = create<DeviceSettingsStore>()(
       },
 
       setGpuSaverMode: (enabled) => set({ gpuSaverMode: enabled }),
+
+      setPrivacyMode: (enabled) => set({ privacyMode: enabled }),
 
       setShowSkeletonPreview: (enabled) => set({ showSkeletonPreview: enabled }),
 
@@ -323,6 +328,7 @@ export const useDeviceSettingsStore = create<DeviceSettingsStore>()(
         waterGoalMl: state.waterGoalMl,
         hapticsEnabled: state.hapticsEnabled,
         gpuSaverMode: false,
+        privacyMode: state.privacyMode,
         showSkeletonPreview: false,
         simulatedOffline: false,
         syncTransportMode: state.syncTransportMode,

@@ -8,8 +8,10 @@ import type { ApiDeps, TanageAppEnv } from "./ports";
 import { createAdminAllowlistRoutes } from "./routes/admin-allowlist";
 import { createAuthRoutes } from "./routes/auth";
 import { createBrainRoutes } from "./routes/brain";
+import { createChatRoutes } from "./routes/chat";
 import { createHealthRoutes } from "./routes/health";
 import { createMediaRoutes } from "./routes/media";
+import { createOwnerAuthRoutes } from "./routes/owner-auth";
 import { createPushRoutes } from "./routes/push";
 import { createRealtimeRoutes } from "./routes/realtime";
 import { createSyncRoutes } from "./routes/sync";
@@ -100,11 +102,19 @@ export function createApiApp(deps: ApiDeps) {
     return c.json(notFoundErr, 404);
   });
 
-  // Forward Better Auth endpoints (Passkey + Email OTP + HttpOnly session lifecycle)
+  // Cloud Owner Auth endpoints (`GET /api/auth/session`, `POST /api/auth/login`, `POST /api/auth/logout`)
+  // Mounted explicitly BEFORE the Better Auth wildcard fallback so both coexist cleanly.
+  const ownerAuthRoutes = createOwnerAuthRoutes(deps);
+  app.route("/api/auth", ownerAuthRoutes);
+
+  // Forward remaining Better Auth endpoints (Passkey + Email OTP + HttpOnly session lifecycle)
   app.on(["GET", "POST"], "/api/auth/*", (c) => {
     const remoteAddr = deps.resolveRemoteAddr?.(c) ?? null;
     return deps.authGateway.handleAuthRequest(c.req.raw, remoteAddr);
   });
+
+  // TA-Bot Multimodal AI Chat endpoint (`GET /api/chat`, `POST /api/chat`)
+  app.route("/api/chat", createChatRoutes(deps));
 
   return app
     .route("/api/v1/health", createHealthRoutes(deps))

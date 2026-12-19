@@ -27,10 +27,14 @@ import {
   Vibrate,
 } from "lucide-react";
 import { toast } from "sonner";
+import { grantFilePickerGrace } from "@/auth/appLock";
+import { updateLocalOwnerDisplayName } from "@/auth/cryptoVault";
 import { useAuthSession } from "@/auth/session-coordinator";
 import { useShellPortal } from "@/app/shell/shell-portal-context";
 import { clearVaultToBlankSlate } from "@/db/seed";
 import { AccountSecuritySection } from "@/features/auth-ui/account-security-section";
+import { useOptionalAppLock } from "@/features/auth-ui/AppLockGuard";
+import { SecuritySettingsSheet } from "@/features/auth-ui/SecuritySettingsSheet";
 import { NotificationSettingsPanel } from "@/features/push-ui/notification-settings-panel";
 import { useOverlayBackBridge } from "@/hooks/use-overlay-back-bridge";
 import { dismissVirtualKeyboard } from "@/hooks/use-visual-viewport-keyboard";
@@ -168,6 +172,7 @@ export function PWASettingsDrawer({
   const { preference, setPreference } = useTheme();
   const syncTelemetry = useSyncTelemetry();
   const authSession = useAuthSession();
+  const appLock = useOptionalAppLock();
   const pushState = usePushClientState();
   const localNotifEnabled = useNotificationCenterStore(
     (s) => s.localPreferences.enabled,
@@ -257,6 +262,8 @@ export function PWASettingsDrawer({
     event.preventDefault();
     const cleaned = nameDraft.trim() || "Bạn";
     setDisplayName(cleaned);
+    updateLocalOwnerDisplayName(cleaned);
+    appLock?.updateSessionDisplayName(cleaned);
     setNameDraft(cleaned);
     dismissVirtualKeyboard();
     haptics.success();
@@ -589,9 +596,14 @@ export function PWASettingsDrawer({
                         </form>
                       </section>
 
+                      <SecuritySettingsSheet
+                        active={open && activeSection === "profile"}
+                        onCloseParent={handleCloseAll}
+                      />
+
                       <section className="space-y-1.5">
                         <p className="px-2 text-[12px] font-bold tracking-wide text-text-muted uppercase">
-                          Khóa màn hình PIN
+                          Khóa màn hình PIN (6 số)
                         </p>
                         <div className="space-y-3 rounded-3xl border border-border-glass bg-surface-solid p-3.5">
                           <div className="flex items-center justify-between gap-2">
@@ -993,7 +1005,10 @@ export function PWASettingsDrawer({
                           <button
                             type="button"
                             disabled={isRestoringBackup}
-                            onClick={() => fileInputRef.current?.click()}
+                            onClick={() => {
+                              grantFilePickerGrace();
+                              fileInputRef.current?.click();
+                            }}
                             className="tanage-chrome flex min-h-[56px] w-full items-center justify-between gap-3 px-4 py-3 text-left active:bg-surface-subtle/70 disabled:opacity-50"
                           >
                             <div className="flex items-center gap-3">

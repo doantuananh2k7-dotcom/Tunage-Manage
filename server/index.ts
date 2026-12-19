@@ -9,12 +9,18 @@ import { BetterAuthAdapter } from "./adapters/better-auth-adapter";
 import { resolveServerBuildSha } from "./adapters/build-info";
 import { BullMqJobQueueAdapter } from "./adapters/bullmq-job-queue";
 import { RedisDurableRateLimiter } from "./adapters/durable-rate-limiter";
+import { createEnvAiChatRouter } from "./adapters/env-ai-router";
 import { MemorySseBroker } from "./adapters/memory-sse-broker";
 import {
   createOtpDeliveryAdapter,
   toOtpDeliveryHook,
 } from "./adapters/otp-delivery-adapter";
+import {
+  OwnerAuthAdapter,
+  PgAuthRateLimitStore,
+} from "./adapters/owner-auth-adapter";
 import { PgAllowlistStore } from "./adapters/pg-allowlist-store";
+import { PgChatRateLimiter } from "./adapters/pg-chat-rate-limiter";
 import { PgJobQueueAdapter } from "./adapters/pg-job-queue";
 import { PgJournalStore } from "./adapters/pg-journal-store";
 import {
@@ -147,6 +153,16 @@ async function main(): Promise<void> {
       : new PgRateLimiter({ db });
   await rateLimiter.init();
 
+  const authRateLimitStore = new PgAuthRateLimitStore({ db });
+  await authRateLimitStore.init();
+  const ownerAuth = new OwnerAuthAdapter({
+    rateLimitStore: authRateLimitStore,
+  });
+
+  const chatRateLimiter = new PgChatRateLimiter({ db });
+  await chatRateLimiter.init();
+  const aiChatRouter = createEnvAiChatRouter();
+
   const journalStore = new PgJournalStore({
     db,
     jobQueue,
@@ -212,6 +228,9 @@ async function main(): Promise<void> {
       pushGateway,
       jobQueue,
       rateLimiter,
+      chatRateLimiter,
+      aiChatRouter,
+      ownerAuth,
       mediaVault,
       logger,
       errorTracker,
@@ -342,6 +361,7 @@ async function main(): Promise<void> {
       await Promise.allSettled([
         jobQueue.close(),
         rateLimiter.close(),
+        chatRateLimiter.close(),
         pushStore.close(),
         journalStore.close(),
         allowlistStore.close(),

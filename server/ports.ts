@@ -839,6 +839,112 @@ export function createNoopSystemHealth(
 }
 
 /* ============================================================================
+ * Cloud Owner Auth Port (HMAC-SHA256 HttpOnly Cookie, Scrypt, Dual Rate-Limit)
+ * ========================================================================== */
+
+export interface OwnerSessionPayload {
+  readonly sub: "owner";
+  readonly iat: number;
+  readonly exp: number;
+  readonly v: number;
+}
+
+export interface OwnerSessionCheckResult {
+  readonly authenticated: boolean;
+  readonly payload: OwnerSessionPayload | null;
+  readonly refreshed: boolean;
+  readonly setCookieHeader?: string;
+}
+
+export interface OwnerLoginOutcome {
+  readonly ok: boolean;
+  readonly status: 200 | 400 | 401 | 429 | 503;
+  readonly message?: string;
+  readonly retryAfterSec?: number;
+  readonly rateLimitScope?: "ip" | "global";
+  readonly setCookieHeader?: string;
+  readonly session?: OwnerSessionPayload;
+}
+
+export interface OwnerAuthPort {
+  isConfigured(): boolean;
+  checkSession(request: Request, nowMs?: number): OwnerSessionCheckResult;
+  loginWithPassword(
+    request: Request,
+    password: string,
+    remoteAddr?: string | null,
+    nowMs?: number,
+  ): Promise<OwnerLoginOutcome>;
+  buildLogoutCookie(request: Request): string;
+}
+
+/* ============================================================================
+ * TA-Bot AI Chat Ports (Dedicated `chat_ratelimit` + Multi-Provider Router)
+ * ========================================================================== */
+
+export interface ChatRateLimitDecision {
+  readonly allowed: boolean;
+  readonly count: number;
+  readonly remaining: number;
+  readonly retryAfterSec: number;
+  readonly resetAtMs: number;
+}
+
+export interface ChatRateLimiterPort {
+  init(): Promise<void>;
+  close(): Promise<void>;
+  consume(
+    bucketKey: string,
+    maxRequests: number,
+    windowMs: number,
+    nowMs?: number,
+  ): Promise<ChatRateLimitDecision>;
+}
+
+export interface AiChatRouterPort {
+  getStatus(): {
+    readonly aiConfigured: boolean;
+    readonly providerCount: number;
+    readonly primaryProvider: string | null;
+  };
+  generateCompletion(req: {
+    readonly systemPrompt: string;
+    readonly history: ReadonlyArray<{
+      readonly role: "user" | "assistant";
+      readonly content: string;
+    }>;
+    readonly userMessage: string;
+    readonly image?: {
+      readonly mimeType: "image/jpeg" | "image/png" | "image/webp";
+      readonly base64Data: string;
+    } | null;
+    readonly signal?: AbortSignal;
+  }): Promise<{
+    readonly text: string;
+    readonly providerUsed: string;
+    readonly modelUsed: string;
+    readonly latencyMs: number;
+    readonly attemptsUsed: number;
+  }>;
+  pingProviders(): Promise<
+    ReadonlyArray<{
+      readonly name: string;
+      readonly type: "gemini" | "openai";
+      readonly model: string;
+      readonly supportsVision: boolean;
+      readonly status:
+        | "OK"
+        | "INVALID_KEY_401"
+        | "RATE_LIMITED_429"
+        | "TIMEOUT"
+        | "UPSTREAM_5XX"
+        | "NETWORK_ERROR";
+      readonly latencyMs: number;
+    }>
+  >;
+}
+
+/* ============================================================================
  * Composition Root Dependencies
  * ========================================================================== */
 
@@ -851,6 +957,9 @@ export interface ApiDeps {
   readonly pushGateway: PushGatewayPort;
   readonly jobQueue: JobQueuePort;
   readonly rateLimiter: RateLimiterPort;
+  readonly chatRateLimiter?: ChatRateLimiterPort;
+  readonly aiChatRouter?: AiChatRouterPort;
+  readonly ownerAuth?: OwnerAuthPort;
   readonly mediaVault?: MediaVaultPort;
   readonly logger?: LoggerPort;
   readonly errorTracker?: ErrorTrackerPort;
