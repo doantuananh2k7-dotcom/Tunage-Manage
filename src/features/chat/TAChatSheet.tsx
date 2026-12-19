@@ -9,15 +9,11 @@ import {
 import type { ChangeEvent, ClipboardEvent, KeyboardEvent } from "react";
 import { Drawer } from "vaul";
 import {
-  Activity,
   AlertTriangle,
   Check,
   ClipboardPaste,
-  Eye,
-  EyeOff,
   ImagePlus,
   Loader2,
-  Lock,
   RotateCcw,
   Send,
   Sparkles,
@@ -29,14 +25,11 @@ import {
 import { toast } from "sonner";
 import type {
   ChatMood,
-  ChatProviderPingResult,
-  ChatStatusResponse,
   PillarTabId,
 } from "../../../shared/contracts";
 import { CHAT_HISTORY_MAX_MESSAGES } from "../../../shared/contracts";
 import { useShellPortal } from "@/app/shell/shell-portal-context";
 import { grantFilePickerGrace } from "@/auth/appLock";
-import { sessionCoordinator } from "@/auth/session-coordinator";
 import { useOptionalAppLock } from "@/features/auth-ui/AppLockGuard";
 import { useKeyboardSheet } from "@/hooks/use-keyboard-sheet";
 import { useOverlayBackBridge } from "@/hooks/use-overlay-back-bridge";
@@ -54,11 +47,7 @@ import type { SettingsSectionId } from "@/stores/ui-shell-store";
 import { buildProposalDraftsWithDedupe } from "./action-dedupe";
 import type { DedupeReferenceData } from "./action-dedupe";
 import { BotMascot } from "./BotMascot";
-import {
-  fetchChatStatus,
-  pingChatProviders,
-  sendChatTurn,
-} from "./chat-api";
+import { sendChatTurn } from "./chat-api";
 import { ChatActionPreviewCard } from "./ChatActionPreviewCard";
 import {
   applyOfflineFastPathTurn,
@@ -121,38 +110,6 @@ const EMPTY_DEDUPE_REF: DedupeReferenceData = {
   snippets: [],
 };
 
-const PING_CODE_STYLE: Readonly<
-  Record<
-    ChatProviderPingResult["status"],
-    { readonly label: string; readonly className: string }
-  >
-> = {
-  OK: {
-    label: "OK",
-    className: "bg-accent-lime/20 text-primary dark:text-accent-lime",
-  },
-  INVALID_KEY_401: {
-    label: "Sai API Key (401)",
-    className: "bg-alert-coral/15 text-alert-coral",
-  },
-  RATE_LIMITED_429: {
-    label: "Quá tải hạn mức (429)",
-    className: "bg-highlight-gold/20 text-highlight-gold",
-  },
-  TIMEOUT: {
-    label: "Hết thời gian",
-    className: "bg-highlight-gold/20 text-highlight-gold",
-  },
-  UPSTREAM_5XX: {
-    label: "Lỗi máy chủ AI (5xx)",
-    className: "bg-alert-coral/15 text-alert-coral",
-  },
-  NETWORK_ERROR: {
-    label: "Lỗi mạng",
-    className: "bg-alert-coral/15 text-alert-coral",
-  },
-};
-
 export function TAChatSheet({
   open,
   activeTab,
@@ -166,7 +123,6 @@ export function TAChatSheet({
   const undoMutation = useUndoMutation();
 
   const privacyMode = useDeviceSettingsStore((s) => s.privacyMode);
-  const setPrivacyMode = useDeviceSettingsStore((s) => s.setPrivacyMode);
 
   const { sheetStyle, isKeyboardOpen, forceSync, onAnimationEnd } =
     useKeyboardSheet(open, {
@@ -189,17 +145,8 @@ export function TAChatSheet({
   const [savingMessageId, setSavingMessageId] = useState<string | null>(null);
   const [baseMood, setBaseMood] = useState<ChatMood>("idle");
 
-  // Live SSOT data snapshot + static backend status + optional diagnostic ping panel
+  // Live SSOT data snapshot
   const [snapshot, setSnapshot] = useState<LiveChatDataSnapshot | null>(null);
-  const [backendStatus, setBackendStatus] = useState<ChatStatusResponse | null>(
-    null,
-  );
-  const [pingOpen, setPingOpen] = useState(false);
-  const [pingLoading, setPingLoading] = useState(false);
-  const [pingResults, setPingResults] = useState<
-    readonly ChatProviderPingResult[] | null
-  >(null);
-  const [pingError, setPingError] = useState<string | null>(null);
 
   const fileInputRef = useRef<HTMLInputElement | null>(null);
   const textareaRef = useRef<HTMLTextAreaElement | null>(null);
@@ -235,19 +182,11 @@ export function TAChatSheet({
     }
   }, []);
 
-  // Refresh SSOT snapshot + static GET /api/chat status whenever sheet opens
+  // Refresh SSOT snapshot whenever sheet opens
   useEffect(() => {
     if (!open) return undefined;
-    const ctrl = new AbortController();
     void refreshLiveSnapshot();
-    void fetchChatStatus(ctrl.signal).then((res) => {
-      if (res.ok) {
-        setBackendStatus(res.data);
-      }
-    });
-    return () => {
-      ctrl.abort();
-    };
+    return undefined;
   }, [open, refreshLiveSnapshot]);
 
   // Cancel any in-flight request if sheet closes cleanly
@@ -388,7 +327,7 @@ export function TAChatSheet({
     setSessionState((prev) => cancelPendingExitOrReset(prev));
   }, []);
 
-  // Anti-Vaul-Deadlock handoff to Settings or Cloud Login
+  // Anti-Vaul-Deadlock handoff to Settings
   const handleSwitchToSettingsSection = useCallback(
     (section: SettingsSectionId) => {
       dismissVirtualKeyboard();
@@ -399,14 +338,6 @@ export function TAChatSheet({
     },
     [onOpenChange, onOpenSettingsSection],
   );
-
-  const handleSwitchToCloudLogin = useCallback(() => {
-    dismissVirtualKeyboard();
-    handoffFromChatToGlobalSheet(
-      () => onOpenChange(false),
-      () => sessionCoordinator.setReauthSheetOpen(true),
-    );
-  }, [onOpenChange]);
 
   // Image handling with iOS-safe compression + 90s AppLockGuard File Picker Grace
   const handleProcessImageFile = useCallback(async (file: File) => {
@@ -646,11 +577,9 @@ export function TAChatSheet({
             isError: true,
             createdAt: Date.now(),
             sourceTag:
-              res.status === 401
-                ? "Cần đăng nhập Cloud"
-                : res.status === 429
-                  ? `Giới hạn tốc độ (${res.retryAfterSec ?? 60}s)`
-                  : undefined,
+              res.status === 429
+                ? `Giới hạn tốc độ (${res.retryAfterSec ?? 60}s)`
+                : undefined,
           };
           setSessionState((prev) => ({
             ...prev,
@@ -684,7 +613,6 @@ export function TAChatSheet({
           mood: replyMood,
           drafts,
           followUpChips: res.data.followUpChips,
-          sourceTag: `${res.data.providerUsed} · ${res.data.modelUsed}`,
           createdAt: Date.now(),
         };
 
@@ -786,25 +714,6 @@ export function TAChatSheet({
     [messages, refreshLiveSnapshot, savingMessageId, undoMutation],
   );
 
-  // Safe diagnostic ping (`POST /api/chat` `{ action: "ping" }`)
-  const handleRunProviderPing = useCallback(async () => {
-    haptics.tick();
-    setPingOpen(true);
-    setPingLoading(true);
-    setPingError(null);
-    const res = await pingChatProviders();
-    setPingLoading(false);
-    if (res.ok) {
-      setPingResults(res.data.providers);
-      if (res.data.healthyCount > 0) {
-        setBaseMood("happy");
-      }
-    } else {
-      setPingResults(null);
-      setPingError(res.message);
-    }
-  }, []);
-
   const handleTextareaKeyDown = (e: KeyboardEvent<HTMLTextAreaElement>) => {
     if (e.key === "Enter" && !e.shiftKey && !e.nativeEvent.isComposing) {
       e.preventDefault();
@@ -820,8 +729,6 @@ export function TAChatSheet({
   );
 
   const isOffline = !syncTelemetry.isEffectiveOnline;
-  const needsCloudAuth =
-    backendStatus !== null && !backendStatus.authenticated && !isOffline;
 
   return (
     <Drawer.Root
@@ -838,7 +745,7 @@ export function TAChatSheet({
           aria-describedby={undefined}
           className="fixed inset-x-0 z-75 mx-auto flex w-full max-w-[430px] flex-col overflow-hidden rounded-t-[28px] border-t border-border-glass bg-surface-solid text-text-main shadow-2xl focus:outline-none"
         >
-          {/* Drag Handle + Header Bar */}
+          {/* Drag Handle + Minimal Clean Header Bar */}
           <div className="tanage-chrome shrink-0 border-b border-border-glass/80 px-4 pt-2 pb-2.5">
             <div
               aria-hidden="true"
@@ -846,73 +753,24 @@ export function TAChatSheet({
             />
             <div className="flex items-center justify-between gap-2">
               <div className="flex min-w-0 flex-1 items-center gap-2.5">
-                <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-2xl border border-border-glass bg-surface-subtle">
-                  <BotMascot
-                    variant="avatar"
-                    mood={effectiveMood}
-                    size={30}
-                  />
-                </div>
+                <BotMascot
+                  variant="avatar"
+                  mood={effectiveMood}
+                  size={34}
+                />
                 <div className="min-w-0">
-                  <Drawer.Title className="flex items-center gap-1.5 text-[15px] leading-tight font-extrabold tracking-tight text-text-main">
-                    <span>TA-Bot</span>
-                    <span className="rounded-full bg-accent-lime/20 px-1.5 py-0.5 font-mono text-[9.5px] font-extrabold text-primary dark:text-accent-lime">
-                      AI 3D
-                    </span>
+                  <Drawer.Title className="text-[15.5px] leading-tight font-extrabold tracking-tight text-text-main">
+                    TA-Bot
                   </Drawer.Title>
-                  <p className="truncate text-[11px] font-medium text-text-muted">
-                    {isOffline
-                      ? "Ngoại tuyến · Tách nhanh 0ms sẵn sàng"
-                      : backendStatus?.aiConfigured
-                        ? `Kết nối ${backendStatus.primaryProvider ?? "AI"} · ${backendStatus.providerCount} nguồn`
-                        : "Điều phối Tanage · Hội thoại theo phiên"}
-                  </p>
+                  {isOffline && (
+                    <p className="truncate text-[11px] font-medium text-highlight-gold">
+                      Ngoại tuyến · Tách nhanh 0ms
+                    </p>
+                  )}
                 </div>
               </div>
 
               <div className="flex shrink-0 items-center gap-1">
-                {/* Privacy Mode Toggle */}
-                <button
-                  type="button"
-                  onClick={() => {
-                    haptics.tick();
-                    setPrivacyMode(!privacyMode);
-                  }}
-                  aria-label={
-                    privacyMode
-                      ? "Tắt chế độ che số liệu nhạy cảm"
-                      : "Bật chế độ che số liệu nhạy cảm"
-                  }
-                  aria-pressed={privacyMode}
-                  className={cn(
-                    "tanage-chrome flex h-9 w-9 items-center justify-center rounded-xl transition-colors",
-                    privacyMode
-                      ? "bg-highlight-gold/20 text-highlight-gold"
-                      : "text-text-muted hover:bg-surface-subtle hover:text-text-main",
-                  )}
-                >
-                  {privacyMode ? (
-                    <EyeOff className="h-4 w-4" aria-hidden="true" />
-                  ) : (
-                    <Eye className="h-4 w-4" aria-hidden="true" />
-                  )}
-                </button>
-
-                {/* Safe Provider Diagnostic Ping */}
-                <button
-                  type="button"
-                  onClick={() => void handleRunProviderPing()}
-                  aria-label="Kiểm tra kết nối AI"
-                  className={cn(
-                    "tanage-chrome flex h-9 w-9 items-center justify-center rounded-xl transition-colors",
-                    pingOpen
-                      ? "bg-accent-lime/20 text-primary dark:text-accent-lime"
-                      : "text-text-muted hover:bg-surface-subtle hover:text-text-main",
-                  )}
-                >
-                  <Activity className="h-4 w-4" aria-hidden="true" />
-                </button>
-
                 {/* New Conversation (guarded if unsaved proposals exist) */}
                 {messages.length > 0 && (
                   <button
@@ -936,84 +794,6 @@ export function TAChatSheet({
                 </button>
               </div>
             </div>
-
-            {/* Optional Provider Diagnostic Ping Strip */}
-            {pingOpen && (
-              <div className="mt-2 rounded-2xl border border-border-glass bg-canvas p-2.5">
-                <div className="flex items-center justify-between gap-2">
-                  <span className="text-[11px] font-bold text-text-main">
-                    Chẩn đoán nhà cung cấp AI
-                  </span>
-                  <button
-                    type="button"
-                    onClick={() => setPingOpen(false)}
-                    className="text-[11px] font-semibold text-text-muted hover:text-text-main"
-                  >
-                    Ẩn
-                  </button>
-                </div>
-                {pingLoading ? (
-                  <div className="mt-1.5 flex items-center gap-1.5 text-[11.5px] text-text-muted">
-                    <Loader2 className="h-3.5 w-3.5 animate-spin" />
-                    <span>Đang kiểm tra song song...</span>
-                  </div>
-                ) : pingError ? (
-                  <p className="mt-1 text-[11.5px] text-alert-coral">
-                    {pingError}
-                  </p>
-                ) : pingResults && pingResults.length > 0 ? (
-                  <div className="mt-1.5 space-y-1">
-                    {pingResults.map((p) => {
-                      const badge = PING_CODE_STYLE[p.status];
-                      return (
-                        <div
-                          key={p.name}
-                          className="flex items-center justify-between gap-2 text-[11px]"
-                        >
-                          <span className="truncate font-semibold text-text-main">
-                            {p.name}{" "}
-                            <span className="font-mono text-[10px] text-text-muted">
-                              ({p.model})
-                            </span>
-                          </span>
-                          <span
-                            className={cn(
-                              "tanage-tabular shrink-0 rounded-full px-2 py-0.5 font-mono text-[10px] font-bold",
-                              badge.className,
-                            )}
-                          >
-                            {badge.label} · {p.latencyMs}ms
-                          </span>
-                        </div>
-                      );
-                    })}
-                  </div>
-                ) : (
-                  <p className="mt-1 text-[11.5px] text-text-muted">
-                    Chưa cấu hình API Key trên máy chủ.
-                  </p>
-                )}
-              </div>
-            )}
-
-            {/* Auth / Offline Quick Banner (with 160ms deadlock-free handoff) */}
-            {needsCloudAuth && (
-              <div className="mt-2 flex items-center justify-between gap-2 rounded-2xl border border-highlight-gold/45 bg-highlight-gold/12 px-3 py-1.5">
-                <div className="flex min-w-0 items-center gap-1.5">
-                  <Lock className="h-3.5 w-3.5 shrink-0 text-highlight-gold" />
-                  <span className="truncate text-[11.5px] font-semibold text-text-main">
-                    Đăng nhập Cloud để gọi AI (vẫn dùng được Tách nhanh 0ms)
-                  </span>
-                </div>
-                <button
-                  type="button"
-                  onClick={handleSwitchToCloudLogin}
-                  className="shrink-0 rounded-xl bg-accent-lime px-2.5 py-1 text-[11px] font-extrabold text-accent-lime-foreground"
-                >
-                  Đăng nhập
-                </button>
-              </div>
-            )}
           </div>
 
           {/* Collapsed 1-Line Proactive Briefing Bar during active chat */}
@@ -1053,9 +833,8 @@ export function TAChatSheet({
                       Xin chào! Mình là TA-Bot
                     </h2>
                     <p className="mt-0.5 text-[12px] leading-relaxed text-text-muted">
-                      Gõ tự nhiên, dán lịch/hóa đơn hoặc gửi ảnh — mình sẽ kiểm
-                      tra dữ liệu thật của Tanage và soạn thẻ nháp để bạn duyệt
-                      trước khi lưu.
+                      Gõ tự nhiên, dán lịch/hóa đơn hoặc gửi ảnh để mình hỗ trợ
+                      ngay nhé.
                     </p>
                   </div>
                 </div>
@@ -1132,11 +911,11 @@ export function TAChatSheet({
                       )}
                     >
                       {!isUser && (
-                        <div className="mt-0.5 flex h-7 w-7 shrink-0 items-center justify-center rounded-xl border border-border-glass bg-surface-subtle">
+                        <div className="mt-0.5 shrink-0">
                           <BotMascot
                             variant="avatar"
                             mood={msg.mood ?? "idle"}
-                            size={24}
+                            size={30}
                           />
                         </div>
                       )}
@@ -1274,16 +1053,16 @@ export function TAChatSheet({
 
                 {sending && (
                   <div className="flex items-center gap-2">
-                    <div className="flex h-7 w-7 shrink-0 items-center justify-center rounded-xl border border-border-glass bg-surface-subtle">
+                    <div className="shrink-0">
                       <BotMascot
                         variant="avatar"
                         mood="thinking"
-                        size={24}
+                        size={30}
                       />
                     </div>
                     <div className="inline-flex items-center gap-2 rounded-2xl border border-border-glass bg-surface-subtle/75 px-3.5 py-2 text-[12.5px] font-semibold text-text-muted">
                       <Loader2 className="h-3.5 w-3.5 animate-spin text-primary dark:text-accent-lime" />
-                      <span>TA-Bot đang đối chiếu dữ liệu Tanage...</span>
+                      <span>TA-Bot đang suy nghĩ...</span>
                     </div>
                   </div>
                 )}

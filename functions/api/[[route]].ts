@@ -733,7 +733,12 @@ export function createEdgeApiApp(env: TanagePagesEnv) {
   });
 
   app.route("/api/auth", createOwnerAuthRoutes(edgeDeps));
-  app.route("/api/chat", createChatRoutes(edgeDeps));
+  app.route(
+    "/api/chat",
+    createChatRoutes(edgeDeps, {
+      requireAuth: env.CHAT_REQUIRE_AUTH === "true",
+    }),
+  );
 
   app.notFound((c) =>
     c.json(

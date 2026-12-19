@@ -12,7 +12,6 @@ import {
   ScanFace,
   ShieldAlert,
   ShieldCheck,
-  Sparkles,
   Trash2,
 } from "lucide-react";
 import { toast } from "sonner";
@@ -554,18 +553,6 @@ export function LoginUI({
               >
                 Tanage
               </h1>
-              <p
-                className={cn(
-                  "mt-0.5 text-[12.5px] font-medium",
-                  isLampLit ? "text-text-muted" : "text-[#92AFA4]",
-                )}
-              >
-                {isReunlockMode
-                  ? "Phiên đang tạm khóa — mở khóa để tiếp tục công việc"
-                  : mode === "signup"
-                    ? "Thiết lập khóa chủ sở hữu trên thiết bị này"
-                    : "Không gian cá nhân được bảo vệ phần cứng"}
-              </p>
             </div>
           </div>
 
@@ -787,7 +774,7 @@ export function LoginUI({
                     className="h-4 w-4 rounded border-border-glass accent-accent-lime"
                   />
                   <span className="text-xs font-medium text-text-muted">
-                    Ghi nhớ tài khoản (7 ngày · tắt sẽ tự hết sau khi đóng app)
+                    Ghi nhớ đăng nhập
                   </span>
                 </label>
 
@@ -799,9 +786,9 @@ export function LoginUI({
                   <ShieldCheck className="h-4.5 w-4.5" aria-hidden="true" />
                   <span>
                     {isSubmitting
-                      ? "Đang xác thực PBKDF2..."
+                      ? "Đang đăng nhập..."
                       : isReunlockMode
-                        ? "Mở khóa ứng dụng"
+                        ? "Mở khóa"
                         : "Đăng nhập"}
                   </span>
                 </button>
@@ -834,13 +821,6 @@ export function LoginUI({
                 className="space-y-3"
                 noValidate
               >
-                <div className="flex items-center gap-2 rounded-2xl border border-emerald-500/30 bg-emerald-500/10 px-3 py-2 text-[11.5px] font-semibold text-emerald-700 dark:text-emerald-300">
-                  <Sparkles className="h-4 w-4 shrink-0" aria-hidden="true" />
-                  <span>
-                    Khóa bảo mật cục bộ chuẩn PBKDF2-SHA256 (120.000 vòng)
-                  </span>
-                </div>
-
                 <div className="space-y-1">
                   <label
                     htmlFor="tanage-signup-name"
@@ -931,7 +911,7 @@ export function LoginUI({
                     className="h-4 w-4 rounded accent-accent-lime"
                   />
                   <span className="text-xs font-medium text-text-muted">
-                    Ghi nhớ phiên đăng nhập trên thiết bị này
+                    Ghi nhớ đăng nhập
                   </span>
                 </label>
 
@@ -946,7 +926,7 @@ export function LoginUI({
                 >
                   <KeyRound className="h-4 w-4" aria-hidden="true" />
                   <span>
-                    {isSubmitting ? "Đang tạo khóa bảo mật..." : "Tạo tài khoản & Bắt đầu"}
+                    {isSubmitting ? "Đang tạo tài khoản..." : "Tạo tài khoản"}
                   </span>
                 </button>
               </form>
@@ -975,9 +955,6 @@ export function LoginUI({
                     <h2 className="text-sm font-bold text-text-main">
                       Mở khóa bằng PIN 4 số
                     </h2>
-                    <p className="text-[11.5px] text-text-muted">
-                      Mã PIN dự phòng chuẩn PBKDF2
-                    </p>
                   </div>
                 </div>
 

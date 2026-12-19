@@ -89,6 +89,26 @@ async function resolveChatSession(
   };
 }
 
+export interface CreateChatRoutesOptions {
+  /**
+   * When `false` (default), same-origin Tanage users & friends can use TA-Bot
+   * directly without Cloud Owner Login, still protected by CSRF Same-Origin,
+   * Zod validation, and per-IP `chat_ratelimit` (40 req / 10 min).
+   * Set `true` to strictly require an HttpOnly session cookie (HTTP 401).
+   */
+  readonly requireAuth?: boolean;
+}
+
+function extractPublicRateLimitClientKey(headers: Headers): string {
+  const cf = headers.get("cf-connecting-ip")?.split(",")[0]?.trim();
+  if (cf) return `ip:${cf.slice(0, 64)}`;
+  const vercel = headers.get("x-vercel-forwarded-for")?.split(",")[0]?.trim();
+  if (vercel) return `ip:${vercel.slice(0, 64)}`;
+  const real = headers.get("x-real-ip")?.split(",")[0]?.trim();
+  if (real) return `ip:${real.slice(0, 64)}`;
+  return "ip:anon";
+}
+
 export function createChatRoutes(
   deps: Pick<
     ApiDeps,
@@ -99,7 +119,10 @@ export function createChatRoutes(
     | "aiChatRouter"
     | "logger"
   >,
+  options?: CreateChatRoutesOptions,
 ) {
+  const requireAuth = options?.requireAuth ?? false;
+
   return new Hono<TanageAppEnv>()
     .get("/", async (c) => {
       c.header("Cache-Control", "no-store");
@@ -118,7 +141,7 @@ export function createChatRoutes(
       const payload: ChatStatusResponse = {
         ok: true,
         aiConfigured: routerStatus.aiConfigured,
-        authenticated: auth.authenticated,
+        authenticated: requireAuth ? auth.authenticated : true,
         providerCount: routerStatus.providerCount,
         primaryProvider: routerStatus.primaryProvider,
       };
@@ -145,12 +168,12 @@ export function createChatRoutes(
         );
       }
 
-      // Layer 2: HttpOnly Session Cookie Authentication (HTTP 401)
+      // Layer 2: Optional HttpOnly Session Cookie Authentication (HTTP 401 when `requireAuth: true`)
       const auth = await resolveChatSession(c.req.raw, deps);
       if (auth.setCookieHeader) {
         c.header("Set-Cookie", auth.setCookieHeader);
       }
-      if (!auth.authenticated || !auth.subjectKey) {
+      if (requireAuth && (!auth.authenticated || !auth.subjectKey)) {
         return c.json(
           {
             ok: false,
@@ -164,6 +187,10 @@ export function createChatRoutes(
           401,
         );
       }
+      const rateLimitSubject =
+        auth.authenticated && auth.subjectKey
+          ? auth.subjectKey
+          : extractPublicRateLimitClientKey(c.req.raw.headers);
 
       // Layer 3: Strict Zod Request Body Validation (HTTP 400)
       let rawBody: unknown;
@@ -212,7 +239,7 @@ export function createChatRoutes(
       // Layer 4: Dedicated `chat_ratelimit` Table (40 req / 10 min -> HTTP 429 + Retry-After)
       if (deps.chatRateLimiter) {
         const rl = await deps.chatRateLimiter.consume(
-          `chat:${auth.subjectKey}`,
+          `chat:${rateLimitSubject}`,
           CHAT_RATE_LIMIT_MAX_REQUESTS,
           CHAT_RATE_LIMIT_WINDOW_MS,
         );

@@ -480,259 +480,276 @@
 }
 
 /* ============================================================================
- * TA-Bot 3D Porcelain Robot Mascot — 60fps Pure GPU Joint Animations
- * Strictly `transform` & `opacity` ONLY (ZERO filter: blur, ZERO WebGL).
+ * TA-Bot True 3D Porcelain Robot — Silky 60fps Multi-Axis GPU Motion Rig
+ * Prime-ratio harmonic periods (3.6s float × 5.8s pendulum tilt) so motion
+ * feels organic and weightless. Strictly GPU `transform` + `opacity` ONLY.
  * ========================================================================== */
-@keyframes ta-bot-float-sine {
+@keyframes ta-bot-levitate-hero {
   0%,
   100% {
-    transform: translateY(0px);
+    transform: translate3d(0, 1.5px, 0);
   }
   50% {
-    transform: translateY(-4.5px);
+    transform: translate3d(0, -6px, 0);
   }
 }
 
-@keyframes ta-bot-shadow-breathe {
+@keyframes ta-bot-levitate-compact {
   0%,
   100% {
-    transform: scaleX(1);
-    opacity: 0.92;
+    transform: translate3d(0, 0.8px, 0);
   }
   50% {
-    transform: scaleX(0.86);
-    opacity: 0.56;
+    transform: translate3d(0, -2.4px, 0);
   }
 }
 
-@keyframes ta-bot-head-idle {
+@keyframes ta-bot-pendulum-idle {
   0%,
   100% {
-    transform: rotate(0deg);
+    transform: rotate(-1.6deg) scale(1);
   }
-  30% {
-    transform: rotate(-2.2deg);
+  33% {
+    transform: rotate(2.1deg) scale(1.012);
   }
-  70% {
-    transform: rotate(2deg);
+  68% {
+    transform: rotate(-1.9deg) scale(0.996);
   }
 }
 
-@keyframes ta-bot-head-alert {
+@keyframes ta-bot-shadow-sync {
   0%,
   100% {
-    transform: rotate(0deg);
-  }
-  18% {
-    transform: rotate(-4.5deg);
-  }
-  36% {
-    transform: rotate(4.2deg);
-  }
-  54% {
-    transform: rotate(-2.8deg);
-  }
-  72% {
-    transform: rotate(2deg);
-  }
-}
-
-@keyframes ta-bot-tassel-sway {
-  0%,
-  100% {
-    transform: rotate(0deg);
+    transform: translateX(-50%) scaleX(1.05) scaleY(1);
+    opacity: 0.42;
   }
   50% {
-    transform: rotate(5.5deg);
+    transform: translateX(-50%) scaleX(0.8) scaleY(0.84);
+    opacity: 0.18;
   }
 }
 
-@keyframes ta-bot-eye-blink {
-  0%,
-  91%,
-  100% {
-    transform: scaleY(1);
-  }
-  94.5% {
-    transform: scaleY(0.08);
-  }
-  97.5% {
-    transform: scaleY(1);
-  }
-}
-
-@keyframes ta-bot-pupil-scan {
+@keyframes ta-bot-aura-breathe {
   0%,
   100% {
-    transform: translateX(-3.2px);
-  }
-  50% {
-    transform: translateX(3.2px);
-  }
-}
-
-@keyframes ta-bot-lens-glint-sweep {
-  0% {
-    transform: translateX(-8px);
-    opacity: 0;
-  }
-  35% {
-    opacity: 0.72;
-  }
-  70% {
-    transform: translateX(8px);
-    opacity: 0;
-  }
-  100% {
-    transform: translateX(8px);
-    opacity: 0;
-  }
-}
-
-@keyframes ta-bot-arm-wave-idle {
-  0%,
-  100% {
-    transform: rotate(0deg);
-  }
-  45% {
-    transform: rotate(7.5deg);
-  }
-  65% {
-    transform: rotate(-2.5deg);
-  }
-}
-
-@keyframes ta-bot-arm-wave-happy {
-  0%,
-  100% {
-    transform: rotate(-4deg);
-  }
-  25% {
-    transform: rotate(15deg);
-  }
-  50% {
-    transform: rotate(-5deg);
-  }
-  75% {
-    transform: rotate(13deg);
-  }
-}
-
-@keyframes ta-bot-led-pulse {
-  0%,
-  100% {
-    opacity: 0.55;
-  }
-  50% {
-    opacity: 1;
-  }
-}
-
-@keyframes ta-bot-shield-happy {
-  0%,
-  100% {
-    transform: scale(1);
+    transform: scale(0.92);
+    opacity: 0.45;
   }
   50% {
     transform: scale(1.06);
+    opacity: 0.78;
   }
 }
 
-.ta-bot-float {
-  animation: ta-bot-float-sine 3.4s ease-in-out infinite;
+@keyframes ta-bot-thinking-sway {
+  0%,
+  100% {
+    transform: translate3d(-1.5px, 0, 0) rotate(-3.2deg) scale(1.01);
+  }
+  50% {
+    transform: translate3d(1.5px, -1.5px, 0) rotate(3.2deg) scale(1.03);
+  }
+}
+
+@keyframes ta-bot-happy-bounce {
+  0%,
+  100% {
+    transform: translate3d(0, 0, 0) rotate(0deg) scale(1);
+  }
+  26% {
+    transform: translate3d(0, -5px, 0) rotate(4.2deg) scale(1.065);
+  }
+  52% {
+    transform: translate3d(0, 0.5px, 0) rotate(-2.5deg) scale(0.985);
+  }
+  76% {
+    transform: translate3d(0, -2.5px, 0) rotate(2.6deg) scale(1.035);
+  }
+}
+
+@keyframes ta-bot-alert-nudge {
+  0%,
+  100% {
+    transform: rotate(0deg) scale(1);
+  }
+  18% {
+    transform: rotate(-4.5deg) scale(1.02);
+  }
+  36% {
+    transform: rotate(4.2deg) scale(1.02);
+  }
+  54% {
+    transform: rotate(-2.6deg) scale(1.01);
+  }
+  72% {
+    transform: rotate(1.8deg) scale(1);
+  }
+}
+
+@keyframes ta-bot-sheen-glide {
+  0% {
+    transform: translate3d(-135%, 0, 0) skewX(-22deg);
+    opacity: 0;
+  }
+  32% {
+    opacity: 0.42;
+  }
+  64% {
+    transform: translate3d(135%, 0, 0) skewX(-22deg);
+    opacity: 0;
+  }
+  100% {
+    transform: translate3d(135%, 0, 0) skewX(-22deg);
+    opacity: 0;
+  }
+}
+
+.ta-bot-stage {
   will-change: transform;
+  animation: ta-bot-levitate-hero 3.6s cubic-bezier(0.37, 0, 0.63, 1) infinite;
 }
 
-.ta-bot-root[data-bot-variant="header"] .ta-bot-float,
-.ta-bot-root[data-bot-variant="avatar"] .ta-bot-float {
-  animation-duration: 4.2s;
+.ta-bot-root[data-bot-variant="header"] .ta-bot-stage,
+.ta-bot-root[data-bot-variant="avatar"] .ta-bot-stage {
+  animation: ta-bot-levitate-compact 4s cubic-bezier(0.37, 0, 0.63, 1) infinite;
 }
 
-.ta-bot-shadow {
-  transform-origin: 100px 200px;
-  animation: ta-bot-shadow-breathe 3.4s ease-in-out infinite;
+.ta-bot-body {
+  will-change: transform;
+  transform-origin: 50% 62%;
+  transition: transform 340ms cubic-bezier(0.34, 1.56, 0.64, 1);
+}
+
+.ta-bot-contact-shadow {
+  background: radial-gradient(
+    ellipse at center,
+    rgba(6, 28, 21, 0.55) 0%,
+    rgba(6, 28, 21, 0.18) 54%,
+    transparent 76%
+  );
+  will-change: transform, opacity;
+  animation: ta-bot-shadow-sync 3.6s cubic-bezier(0.37, 0, 0.63, 1) infinite;
+}
+
+.dark .ta-bot-contact-shadow {
+  background: radial-gradient(
+    ellipse at center,
+    rgba(0, 0, 0, 0.72) 0%,
+    rgba(58, 242, 255, 0.12) 56%,
+    transparent 78%
+  );
+}
+
+.ta-bot-aura {
+  background: radial-gradient(
+    circle at 50% 48%,
+    rgba(58, 242, 255, 0.22) 0%,
+    rgba(198, 244, 50, 0.1) 42%,
+    transparent 72%
+  );
+  will-change: transform, opacity;
+  transition: opacity 280ms ease;
+  animation: ta-bot-aura-breathe 4.4s cubic-bezier(0.37, 0, 0.63, 1) infinite;
+}
+
+.ta-bot-root[data-bot-variant="header"] .ta-bot-aura,
+.ta-bot-root[data-bot-variant="avatar"] .ta-bot-aura {
+  opacity: 0.35;
+}
+
+.ta-bot-sheen::after {
+  content: "";
+  position: absolute;
+  inset: -10% 25%;
+  background: linear-gradient(
+    90deg,
+    transparent 0%,
+    rgba(255, 255, 255, 0.65) 50%,
+    transparent 100%
+  );
+  opacity: 0;
   will-change: transform, opacity;
 }
 
-.ta-bot-head {
-  transform-origin: 100px 124px;
-  transition: transform 240ms cubic-bezier(0.22, 1, 0.36, 1);
-  will-change: transform;
+/* Mood: idle — smooth organic hovering & gentle pendulum tilt */
+.ta-bot-root[data-bot-mood="idle"] .ta-bot-body {
+  animation: ta-bot-pendulum-idle 5.8s cubic-bezier(0.37, 0, 0.63, 1) infinite;
 }
 
-.ta-bot-tassel {
-  transform-origin: 100px 24.5px;
-  animation: ta-bot-tassel-sway 3.8s ease-in-out infinite;
-  will-change: transform;
+/* Mood: listening — attentive spring lean-in with lime/cyan aura */
+.ta-bot-root[data-bot-mood="listening"] .ta-bot-body {
+  transform: translate3d(0, -1.5px, 0) rotate(2.6deg) scale(1.06);
 }
 
-.ta-bot-eye-blink {
-  transform-origin: 100px 83px;
-  animation: ta-bot-eye-blink 4.6s ease-in-out infinite;
-  will-change: transform;
+.ta-bot-root[data-bot-mood="listening"] .ta-bot-aura {
+  background: radial-gradient(
+    circle at 50% 48%,
+    rgba(198, 244, 50, 0.3) 0%,
+    rgba(58, 242, 255, 0.18) 46%,
+    transparent 74%
+  );
+  animation-duration: 2.2s;
 }
 
-.ta-bot-arm-left {
-  transform-origin: 144px 144px;
-  animation: ta-bot-arm-wave-idle 3.6s ease-in-out infinite;
-  will-change: transform;
+/* Mood: thinking — silky scanning sway + soft specular light sweep */
+.ta-bot-root[data-bot-mood="thinking"] .ta-bot-body {
+  animation: ta-bot-thinking-sway 1.65s cubic-bezier(0.45, 0, 0.55, 1) infinite;
 }
 
-.ta-bot-shield {
-  transform-origin: 100px 168px;
+.ta-bot-root[data-bot-mood="thinking"] .ta-bot-aura {
+  background: radial-gradient(
+    circle at 50% 48%,
+    rgba(58, 242, 255, 0.34) 0%,
+    rgba(236, 201, 107, 0.18) 46%,
+    transparent 74%
+  );
+  animation-duration: 1.5s;
 }
 
-/* Mood: idle */
-.ta-bot-root[data-bot-mood="idle"] .ta-bot-head {
-  animation: ta-bot-head-idle 5.6s ease-in-out infinite;
+.ta-bot-root[data-bot-mood="thinking"] .ta-bot-sheen::after {
+  animation: ta-bot-sheen-glide 1.85s cubic-bezier(0.4, 0, 0.2, 1) infinite;
 }
 
-/* Mood: listening (focus input or image attached) */
-.ta-bot-root[data-bot-mood="listening"] .ta-bot-head {
-  transform: translateY(1.5px) scale(1.03) rotate(2.5deg);
+/* Mood: happy — joyful spring bounce + Champagne Gold glow */
+.ta-bot-root[data-bot-mood="happy"] .ta-bot-body {
+  animation: ta-bot-happy-bounce 1.35s cubic-bezier(0.34, 1.56, 0.64, 1) infinite;
 }
 
-.ta-bot-root[data-bot-mood="listening"] .ta-bot-led-pulse {
-  animation: ta-bot-led-pulse 1.3s ease-in-out infinite;
+.ta-bot-root[data-bot-mood="happy"] .ta-bot-aura {
+  background: radial-gradient(
+    circle at 50% 48%,
+    rgba(246, 211, 101, 0.36) 0%,
+    rgba(198, 244, 50, 0.18) 48%,
+    transparent 74%
+  );
+  animation-duration: 1.9s;
 }
 
-/* Mood: thinking (calling AI) */
-.ta-bot-root[data-bot-mood="thinking"] .ta-bot-head {
-  transform: rotate(-2deg);
+.ta-bot-root[data-bot-mood="happy"] .ta-bot-sheen::after {
+  animation: ta-bot-sheen-glide 2.2s cubic-bezier(0.4, 0, 0.2, 1) infinite;
 }
 
-.ta-bot-root[data-bot-mood="thinking"] .ta-bot-pupils {
-  animation: ta-bot-pupil-scan 1.35s ease-in-out infinite;
-  will-change: transform;
+/* Mood: alert — gentle warning nudge + Coral halo */
+.ta-bot-root[data-bot-mood="alert"] .ta-bot-body {
+  animation: ta-bot-alert-nudge 2.1s cubic-bezier(0.37, 0, 0.63, 1) infinite;
 }
 
-.ta-bot-root[data-bot-mood="thinking"] .ta-bot-lens-glint {
-  animation: ta-bot-lens-glint-sweep 1.5s ease-in-out infinite;
-  will-change: transform, opacity;
+.ta-bot-root[data-bot-mood="alert"] .ta-bot-aura {
+  background: radial-gradient(
+    circle at 50% 48%,
+    rgba(255, 118, 87, 0.34) 0%,
+    rgba(255, 168, 92, 0.14) 48%,
+    transparent 74%
+  );
+  animation-duration: 1.6s;
 }
 
-.ta-bot-root[data-bot-mood="thinking"] .ta-bot-led-pulse {
-  animation: ta-bot-led-pulse 0.85s ease-in-out infinite;
-}
-
-/* Mood: happy (reply or save succeeded) */
-.ta-bot-root[data-bot-mood="happy"] .ta-bot-arm-left {
-  animation: ta-bot-arm-wave-happy 1.05s cubic-bezier(0.34, 1.56, 0.64, 1) infinite;
-}
-
-.ta-bot-root[data-bot-mood="happy"] .ta-bot-tassel {
-  animation: ta-bot-tassel-sway 1.4s ease-in-out infinite;
-}
-
-.ta-bot-root[data-bot-mood="happy"] .ta-bot-shield {
-  animation: ta-bot-shield-happy 1.6s ease-in-out infinite;
-}
-
-/* Mood: alert (warning or error) */
-.ta-bot-root[data-bot-mood="alert"] .ta-bot-head {
-  animation: ta-bot-head-alert 2.2s ease-in-out infinite;
-}
-
-.ta-bot-root[data-bot-mood="alert"] .ta-bot-led-pulse {
-  animation: ta-bot-led-pulse 0.75s ease-in-out infinite;
+@media (prefers-reduced-motion: reduce) {
+  .ta-bot-stage,
+  .ta-bot-body,
+  .ta-bot-contact-shadow,
+  .ta-bot-aura,
+  .ta-bot-sheen::after {
+    animation: none !important;
+  }
 }

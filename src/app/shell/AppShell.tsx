@@ -747,15 +747,12 @@ function AppShellInner({ shellRootRef }: AppShellInnerProps) {
                   setChatSheetOpen(true);
                 }}
                 aria-label="Mở Trợ lý AI TA-Bot"
-                className={cn(
-                  shellIconButtonVariants({ tone: "glass" }),
-                  "relative min-h-[44px] min-w-[44px] border-accent-lime/35 p-0 shadow-[0_0_0_1px_rgba(198,244,50,0.08)]",
-                )}
+                className="tanage-chrome relative flex h-[44px] w-[44px] shrink-0 items-center justify-center rounded-2xl p-0 transition-transform duration-200 hover:scale-105 active:scale-94"
               >
                 <BotMascot
                   variant="header"
                   mood={chatSheetOpen ? "listening" : "idle"}
-                  size={34}
+                  size={38}
                 />
               </button>
 

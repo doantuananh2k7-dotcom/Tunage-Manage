@@ -101,11 +101,14 @@ describe("3. Backend `/api/chat`: Static GET, CSRF 403, Auth 401, Zod 400, Isola
     });
     app.route(
       "/api/chat",
-      createChatRoutes({
-        ownerAuth,
-        chatRateLimiter: chatLimiter,
-        aiChatRouter: aiRouter,
-      }),
+      createChatRoutes(
+        {
+          ownerAuth,
+          chatRateLimiter: chatLimiter,
+          aiChatRouter: aiRouter,
+        },
+        { requireAuth: true },
+      ),
     );
 
     const resUnauth = await app.request("https://tanage.app/api/chat");
@@ -169,11 +172,14 @@ describe("3. Backend `/api/chat`: Static GET, CSRF 403, Auth 401, Zod 400, Isola
     });
     app.route(
       "/api/chat",
-      createChatRoutes({
-        ownerAuth,
-        chatRateLimiter: chatLimiter,
-        aiChatRouter: aiRouter,
-      }),
+      createChatRoutes(
+        {
+          ownerAuth,
+          chatRateLimiter: chatLimiter,
+          aiChatRouter: aiRouter,
+        },
+        { requireAuth: true },
+      ),
     );
 
     const validCookie = buildValidCookie();
@@ -307,11 +313,14 @@ describe("3. Backend `/api/chat`: Static GET, CSRF 403, Auth 401, Zod 400, Isola
     });
     app.route(
       "/api/chat",
-      createChatRoutes({
-        ownerAuth,
-        chatRateLimiter: chatLimiter,
-        aiChatRouter: aiRouter,
-      }),
+      createChatRoutes(
+        {
+          ownerAuth,
+          chatRateLimiter: chatLimiter,
+          aiChatRouter: aiRouter,
+        },
+        { requireAuth: true },
+      ),
     );
 
     const res = await app.request("https://tanage.app/api/chat", {
@@ -426,7 +435,7 @@ describe("3. Backend `/api/chat`: Static GET, CSRF 403, Auth 401, Zod 400, Isola
       SESSION_VERSION: "1",
     });
 
-    // 1. Static GET /api/chat (no AI keys configured yet -> aiConfigured: false, 0 DB writes)
+    // 1. Static GET /api/chat (public by default so friends can chat without Cloud login; 0 DB writes)
     const statusRes = await edgeApp.request(
       "https://tanage.doantunanghy.dpdns.org/api/chat",
     );
@@ -434,11 +443,29 @@ describe("3. Backend `/api/chat`: Static GET, CSRF 403, Auth 401, Zod 400, Isola
     const statusJson = (await statusRes.json()) as Record<string, unknown>;
     assert.equal(statusJson.ok, true);
     assert.equal(statusJson.aiConfigured, false);
-    assert.equal(statusJson.authenticated, false);
+    assert.equal(statusJson.authenticated, true);
     assert.equal(tables.chat_ratelimit.size, 0);
     assert.equal(tables.auth_ratelimit.size, 0);
 
-    // 2. Cloud Owner Login -> sets HttpOnly session cookie
+    // 2. Public POST /api/chat `{ action: 'ping' }` WITHOUT Cloud login cookie succeeds & uses isolated chat_ratelimit
+    const publicPingRes = await edgeApp.request(
+      "https://tanage.doantunanghy.dpdns.org/api/chat",
+      {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          Origin: "https://tanage.doantunanghy.dpdns.org",
+          Host: "tanage.doantunanghy.dpdns.org",
+          "cf-connecting-ip": "203.0.113.42",
+        },
+        body: JSON.stringify({ action: "ping" }),
+      },
+    );
+    assert.equal(publicPingRes.status, 200);
+    assert.equal(tables.chat_ratelimit.size, 1);
+    assert.equal(tables.auth_ratelimit.size, 0);
+
+    // 3. Cloud Owner Login still works cleanly if used -> sets HttpOnly session cookie
     const loginRes = await edgeApp.request(
       "https://tanage.doantunanghy.dpdns.org/api/auth/login",
       {
@@ -459,7 +486,7 @@ describe("3. Backend `/api/chat`: Static GET, CSRF 403, Auth 401, Zod 400, Isola
 
     const cookiePair = setCookie.split(";")[0]!;
 
-    // 3. Authenticated GET /api/auth/session & GET /api/chat
+    // 4. Authenticated GET /api/auth/session
     const sessionRes = await edgeApp.request(
       "https://tanage.doantunanghy.dpdns.org/api/auth/session",
       {
@@ -469,35 +496,6 @@ describe("3. Backend `/api/chat`: Static GET, CSRF 403, Auth 401, Zod 400, Isola
     assert.equal(sessionRes.status, 200);
     const sessionJson = (await sessionRes.json()) as Record<string, unknown>;
     assert.equal(sessionJson.authenticated, true);
-
-    const authChatStatus = await edgeApp.request(
-      "https://tanage.doantunanghy.dpdns.org/api/chat",
-      {
-        headers: { Cookie: cookiePair },
-      },
-    );
-    assert.equal(authChatStatus.status, 200);
-    assert.equal(
-      ((await authChatStatus.json()) as Record<string, unknown>).authenticated,
-      true,
-    );
-
-    // 4. Authenticated POST /api/chat { action: 'ping' } touches ONLY chat_ratelimit
-    const pingRes = await edgeApp.request(
-      "https://tanage.doantunanghy.dpdns.org/api/chat",
-      {
-        method: "POST",
-        headers: {
-          "Content-Type": "application/json",
-          Origin: "https://tanage.doantunanghy.dpdns.org",
-          Host: "tanage.doantunanghy.dpdns.org",
-          Cookie: cookiePair,
-        },
-        body: JSON.stringify({ action: "ping" }),
-      },
-    );
-    assert.equal(pingRes.status, 200);
-    assert.equal(tables.chat_ratelimit.size, 1);
     assert.equal(tables.auth_ratelimit.size, 0);
   });
 });

@@ -471,10 +471,6 @@ export const InteractiveLamp = memo(function InteractiveLamp({
           </g>
         </g>
       </svg>
-
-      <p className="mt-0.5 text-[11px] font-medium tracking-wide text-text-muted/80">
-        {isLit ? "Kéo dây hoặc chạm đèn" : "Chạm đèn hoặc kéo dây để bật sáng"}
-      </p>
     </div>
   );
 });
