@@ -25,6 +25,7 @@ import type {
   ChatProposedAction,
   ChatSsotContext,
   CodeTechTag,
+  DayOfWeek,
   TimeBlockCategory,
 } from "../../shared/contracts";
 
@@ -111,15 +112,25 @@ export function buildGroundedSystemPrompt(
     `  "followUpChips": ["Gợi ý hỏi tiếp ngắn 1", "Gợi ý ngắn 2"]`,
     `}`,
     ``,
-    `## 4. SCHEMA 6 HÀNH ĐỘNG ĐỀ XUẤT (\`proposedActions\`)`,
-    `1. \`create_time_block\`: { "type": "create_time_block", "title": string, "dateKey": "YYYY-MM-DD", "startTimeHm": "HH:mm", "durationMin": 15..360, "category": "study"|"code"|"tutoring"|"life" }`,
-    `2. \`log_expense\`: { "type": "log_expense", "amount": số nguyên dương VNĐ (VD 45000), "category": "food"|"coffee"|"transport"|"study"|"living", "note": string, "dateKey": "YYYY-MM-DD" }`,
-    `3. \`schedule_tutoring_session\`: { "type": "schedule_tutoring_session", "classId": "<ID trong tutoringClassesAllowlist>", "dateKey": "YYYY-MM-DD", "startTimeHm": "HH:mm", "durationMin": 30..240, "mode": "Offline"|"Online", "status": "scheduled"|"makeup_pending", "topic"?: string }`,
-    `4. \`reschedule_schedule_item\`: { "type": "reschedule_schedule_item", "itemKind": "time_block"|"tutoring_session", "itemId": string, "fromDateKey": "YYYY-MM-DD", "fromStartTimeHm": "HH:mm", "toDateKey": "YYYY-MM-DD", "toStartTimeHm": "HH:mm" }`,
-    `5. \`create_academic_deadline\`: { "type": "create_academic_deadline", "courseId": "<ID trong coursesAllowlist>", "kind": "assignment"|"exam", "title": string, "dueDateIso": "ISO-8601 (VD 2026-12-22T23:59:00+07:00)", "subtasks": string[] (tối đa ${CHAT_MAX_DEADLINE_SUBTASKS} bước) }`,
-    `6. \`save_codelab_snippet\`: { "type": "save_codelab_snippet", "techTag": "TypeScript"|"React/PWA"|"SQL/Backend"|"Rust"|"DSA", "title": string, "solution": string, "code": string }`,
+    `## 4. SCHEMA 9 HÀNH ĐỘNG ĐỀ XUẤT (\`proposedActions\`, TỐI ĐA ${CHAT_MAX_PROPOSED_ACTIONS} MỤC/LƯỢT)`,
+    `1. \`upsert_academic_course\` (NHẬP / CẬP NHẬT THỜI KHÓA BIỂU CHÍNH THỨC ĐẠI HỌC — dùng cho MỌI yêu cầu nhập TKB, thêm môn học, sửa phòng/giảng viên/lớp/giờ học):`,
+    `   { "type": "upsert_academic_course", "courseId"?: "<CHỈ điền khi cập nhật môn đã có trong coursesAllowlist; BỎ TRỐNG khi thêm môn mới>", "code": "<Mã học phần/ID/Mã lớp, VD INT2204 hoặc CS101-N02>", "name": "<Tên môn học>", "dayOfWeek": 1|2|3|4|5|6|7 (QUAN TRỌNG — chuẩn ISO: 1=Thứ 2, 2=Thứ 3, 3=Thứ 4, 4=Thứ 5, 5=Thứ 6, 6=Thứ 7, 7=Chủ nhật), "startTimeHm": "HH:mm", "endTimeHm": "HH:mm", "periodLabel": "<VD Tiết 1–3 hoặc Ca 1>", "room": "<Phòng học, VD 302-G2>", "lecturer": "<Tên giảng viên>", "bringNote": "<Lớp tín chỉ/Nhóm/Ghi chú, VD Lớp D22CNTT01>", "credits": 1..20 (mặc định 3), "maxAllowedAbsences": 1..50 (mặc định 3) }`,
+    `2. \`delete_academic_course\` (CHỈ dùng khi người dùng yêu cầu xóa môn hoặc xóa TKB cũ để thay bằng TKB mới):`,
+    `   { "type": "delete_academic_course", "courseId": "<ID trong coursesAllowlist>", "courseName": string, "reason"?: string }`,
+    `3. \`create_time_block\`: { "type": "create_time_block", "title": string, "dateKey": "YYYY-MM-DD", "startTimeHm": "HH:mm", "durationMin": 15..360, "category": "study"|"code"|"tutoring"|"life" }`,
+    `4. \`log_expense\`: { "type": "log_expense", "amount": số nguyên dương VNĐ (VD 45000), "category": "food"|"coffee"|"transport"|"study"|"living", "note": string, "dateKey": "YYYY-MM-DD" }`,
+    `5. \`create_tutoring_class\` (Tạo lớp dạy thêm MỚI cho học sinh chưa có trong tutoringClassesAllowlist): { "type": "create_tutoring_class", "studentName": string, "subject": string, "feePerSession": số nguyên VNĐ, "cycleLength": 1..60 (mặc định 8), "mode": "Offline"|"Online", "dayOfWeek"?: 1..7 (1=Thứ 2..7=CN), "startTimeHm"?: "HH:mm", "durationMin"?: 30..240 }`,
+    `6. \`schedule_tutoring_session\`: { "type": "schedule_tutoring_session", "classId": "<ID trong tutoringClassesAllowlist>", "dateKey": "YYYY-MM-DD", "startTimeHm": "HH:mm", "durationMin": 30..240, "mode": "Offline"|"Online", "status": "scheduled"|"makeup_pending", "topic"?: string }`,
+    `7. \`reschedule_schedule_item\`: { "type": "reschedule_schedule_item", "itemKind": "time_block"|"tutoring_session", "itemId": string, "fromDateKey": "YYYY-MM-DD", "fromStartTimeHm": "HH:mm", "toDateKey": "YYYY-MM-DD", "toStartTimeHm": "HH:mm" }`,
+    `8. \`create_academic_deadline\`: { "type": "create_academic_deadline", "courseId": "<ID trong coursesAllowlist>", "kind": "assignment"|"exam", "title": string, "dueDateIso": "ISO-8601 (VD 2026-12-22T23:59:00+07:00)", "subtasks": string[] (tối đa ${CHAT_MAX_DEADLINE_SUBTASKS} bước) }`,
+    `9. \`save_codelab_snippet\`: { "type": "save_codelab_snippet", "techTag": "TypeScript"|"React/PWA"|"SQL/Backend"|"Rust"|"DSA", "title": string, "solution": string, "code": string }`,
     ``,
-    `- Chỉ thêm mục vào \`proposedActions\` khi người dùng yêu cầu ghi nhận/lập lịch/dời lịch/trích xuất từ ảnh hoặc biên lai. Nếu chỉ hỏi đáp tra cứu số liệu thì để \`"proposedActions": []\`.`,
+    `## 5. QUY TẮC NHẬP THỜI KHÓA BIỂU CHÍNH THỨC (QUAN TRỌNG)`,
+    `- Khi người dùng gửi/dán/chụp ảnh thời khóa biểu đại học hoặc yêu cầu nhập/tạo/sửa môn học, PHẢI tạo đầy đủ từng thẻ \`upsert_academic_course\` cho MỌI buổi học có trong yêu cầu (nếu 1 môn học 2 buổi/tuần ở 2 thứ khác nhau thì tạo 2 thẻ \`upsert_academic_course\` riêng cho từng buổi).`,
+    `- Tự động trích xuất và điền ĐẦY ĐỦ: \`code\` (mã học phần/mã lớp tín chỉ; nếu không ghi mã thì tạo mã viết tắt in hoa gọn từ tên môn VD "CTDL", "GT1"), \`name\`, \`dayOfWeek\`, \`startTimeHm\`, \`endTimeHm\`, \`periodLabel\`, \`room\`, \`lecturer\`, \`bringNote\` (nhóm/lớp), \`credits\`.`,
+    `- Nếu người dùng chỉ ghi số tiết mà không ghi giờ (VD Tiết 1–3), quy đổi chuẩn đại học VN: T1 07:00–07:50, T2 07:55–08:45, T3 08:50–09:40, T4 09:50–10:40, T5 10:45–11:35, T6 12:30–13:20, T7 13:25–14:15, T8 14:20–15:10, T9 15:20–16:10, T10 16:15–17:05, T11 17:30–18:20, T12 18:25–19:15 (luôn ưu tiên giờ chính xác nếu người dùng có ghi).`,
+    `- Nếu người dùng bảo "thay thế/xóa TKB cũ" bằng TKB mới, thêm các thẻ \`delete_academic_course\` cho môn cũ trong \`coursesAllowlist\` kèm toàn bộ thẻ \`upsert_academic_course\` mới.`,
+    `- Chỉ thêm mục vào \`proposedActions\` khi người dùng yêu cầu ghi nhận/nhập TKB/lập lịch/dời lịch/trích xuất từ ảnh hoặc văn bản. Nếu chỉ hỏi đáp tra cứu số liệu thì để \`"proposedActions": []\`.`,
     `- Chọn \`mood\`: "alert" khi có cảnh báo cấm thi/trùng lịch/vượt ngân sách/nợ học phí gấp; "happy" khi chúc mừng hoặc tạo đề xuất hoàn chỉnh; "idle" cho hỏi đáp bình thường.`,
   ].join("\n");
 }
@@ -261,6 +272,74 @@ function coerceNumber(value: unknown): number | null {
     if (Number.isFinite(asFloat)) return asFloat;
   }
   return null;
+}
+
+/**
+ * Tanage canonical DayOfWeek (ISO-8601): 1 = Thứ 2 .. 6 = Thứ 7, 7 = Chủ nhật.
+ */
+function sanitizeDayOfWeek(raw: unknown): DayOfWeek | null {
+  if (typeof raw === "number" && Number.isInteger(raw)) {
+    if (raw >= 1 && raw <= 7) return raw as DayOfWeek;
+    if (raw === 0 || raw === 8) return 7;
+    return null;
+  }
+  if (typeof raw === "string") {
+    const lower = raw
+      .normalize("NFD")
+      .replace(/[\u0300-\u036f]/g, "")
+      .toLowerCase()
+      .trim();
+    if (
+      lower.includes("cn") ||
+      lower.includes("chu nhat") ||
+      lower === "sun" ||
+      lower === "sunday"
+    ) {
+      return 7;
+    }
+    // Vietnamese weekday text ("Thứ 2" / "T2" -> 1 .. "Thứ 7" / "T7" -> 6)
+    const vnMatch = /(?:thu\s*|t)([2-8])\b/.exec(lower);
+    if (vnMatch) {
+      const vnNum = Number.parseInt(vnMatch[1]!, 10);
+      return (vnNum === 8 ? 7 : vnNum - 1) as DayOfWeek;
+    }
+    if (/^[1-7]$/.test(lower)) {
+      return Number.parseInt(lower, 10) as DayOfWeek;
+    }
+    if (lower.startsWith("mon")) return 1;
+    if (lower.startsWith("tue")) return 2;
+    if (lower.startsWith("wed")) return 3;
+    if (lower.startsWith("thu")) return 4;
+    if (lower.startsWith("fri")) return 5;
+    if (lower.startsWith("sat")) return 6;
+  }
+  return null;
+}
+
+function addMinutesToTimeHm(startTimeHm: string, deltaMin: number): string {
+  const [hhStr, mmStr] = startTimeHm.split(":");
+  const startTotal = Number.parseInt(hhStr ?? "7", 10) * 60 + Number.parseInt(mmStr ?? "0", 10);
+  const clamped = Math.max(startTotal + 15, Math.min(23 * 60 + 55, startTotal + deltaMin));
+  const hh = Math.floor(clamped / 60);
+  const mm = clamped % 60;
+  return `${String(hh).padStart(2, "0")}:${String(mm).padStart(2, "0")}`;
+}
+
+function deriveCourseCodeFromName(name: string): string {
+  const ascii = name
+    .normalize("NFD")
+    .replace(/[\u0300-\u036f]/g, "")
+    .replace(/đ/gi, "d")
+    .replace(/[^A-Za-z0-9\s]/g, " ")
+    .trim();
+  const words = ascii.split(/\s+/).filter(Boolean);
+  if (words.length === 0) return "MON";
+  if (words.length === 1) return words[0]!.slice(0, 8).toUpperCase();
+  return words
+    .slice(0, 6)
+    .map((w) => w[0]!.toUpperCase())
+    .join("")
+    .slice(0, 10);
 }
 
 function sanitizeTimeHm(raw: unknown): string | null {
@@ -585,6 +664,147 @@ function sanitizeSingleProposedAction(
         title,
         solution: solution || "Ghi chú kỹ thuật từ TA-Bot",
         code,
+      };
+    }
+
+    case "upsert_academic_course": {
+      const name =
+        typeof rawAction.name === "string"
+          ? rawAction.name.trim().slice(0, 200)
+          : typeof rawAction.courseName === "string"
+            ? rawAction.courseName.trim().slice(0, 200)
+            : "";
+      if (!name) return null;
+
+      const dayOfWeek = sanitizeDayOfWeek(rawAction.dayOfWeek ?? rawAction.day);
+      const startTimeHm = sanitizeTimeHm(rawAction.startTimeHm ?? rawAction.startTime);
+      if (!dayOfWeek || !startTimeHm) return null;
+
+      const rawEnd = sanitizeTimeHm(rawAction.endTimeHm ?? rawAction.endTime);
+      const endTimeHm =
+        rawEnd && rawEnd > startTimeHm
+          ? rawEnd
+          : addMinutesToTimeHm(startTimeHm, 150);
+
+      const rawCode =
+        typeof rawAction.code === "string"
+          ? rawAction.code.trim().slice(0, 32)
+          : typeof rawAction.courseCode === "string"
+            ? rawAction.courseCode.trim().slice(0, 32)
+            : "";
+      const code = rawCode || deriveCourseCodeFromName(name);
+
+      const rawCourseId =
+        typeof rawAction.courseId === "string" ? rawAction.courseId.trim() : "";
+      const matchedCourseId =
+        rawCourseId && courseIds.includes(rawCourseId) ? rawCourseId : undefined;
+
+      const periodLabel =
+        typeof rawAction.periodLabel === "string"
+          ? rawAction.periodLabel.trim().slice(0, 60)
+          : "";
+      const room =
+        typeof rawAction.room === "string"
+          ? rawAction.room.trim().slice(0, 80)
+          : "";
+      const lecturer =
+        typeof rawAction.lecturer === "string"
+          ? rawAction.lecturer.trim().slice(0, 120)
+          : "";
+      const bringNote =
+        typeof rawAction.bringNote === "string"
+          ? rawAction.bringNote.trim().slice(0, 500)
+          : typeof rawAction.className === "string"
+            ? rawAction.className.trim().slice(0, 500)
+            : "";
+      const rawCredits = coerceNumber(rawAction.credits);
+      const credits =
+        rawCredits !== null
+          ? Math.max(1, Math.min(20, Math.round(rawCredits)))
+          : 3;
+      const rawMaxAbs = coerceNumber(rawAction.maxAllowedAbsences);
+      const maxAllowedAbsences =
+        rawMaxAbs !== null
+          ? Math.max(1, Math.min(50, Math.round(rawMaxAbs)))
+          : 3;
+
+      return {
+        type: "upsert_academic_course",
+        ...(matchedCourseId ? { courseId: matchedCourseId } : {}),
+        code,
+        name,
+        dayOfWeek,
+        startTimeHm,
+        endTimeHm,
+        periodLabel,
+        room,
+        lecturer,
+        bringNote,
+        credits,
+        maxAllowedAbsences,
+      };
+    }
+
+    case "delete_academic_course": {
+      const rawCourseId =
+        typeof rawAction.courseId === "string" ? rawAction.courseId.trim() : "";
+      if (!rawCourseId || !courseIds.includes(rawCourseId)) return null;
+      const matched = context.coursesAllowlist.find((c) => c.id === rawCourseId);
+      const courseName =
+        matched?.name ||
+        (typeof rawAction.courseName === "string"
+          ? rawAction.courseName.trim().slice(0, 200)
+          : rawCourseId);
+      const reason =
+        typeof rawAction.reason === "string" && rawAction.reason.trim().length > 0
+          ? rawAction.reason.trim().slice(0, 240)
+          : undefined;
+
+      return {
+        type: "delete_academic_course",
+        courseId: rawCourseId,
+        courseName,
+        ...(reason ? { reason } : {}),
+      };
+    }
+
+    case "create_tutoring_class": {
+      const studentName =
+        typeof rawAction.studentName === "string"
+          ? rawAction.studentName.trim().slice(0, 120)
+          : "";
+      const subject =
+        typeof rawAction.subject === "string"
+          ? rawAction.subject.trim().slice(0, 160)
+          : "";
+      if (!studentName || !subject) return null;
+
+      const rawFee = coerceNumber(rawAction.feePerSession);
+      const feePerSession =
+        rawFee !== null && rawFee >= 0 && rawFee <= 500_000_000
+          ? Math.round(rawFee)
+          : 200_000;
+      const rawCycle = coerceNumber(rawAction.cycleLength);
+      const cycleLength =
+        rawCycle !== null ? Math.max(1, Math.min(60, Math.round(rawCycle))) : 8;
+      const modeParsed = TutoringSessionModeSchema.safeParse(rawAction.mode);
+      const mode = modeParsed.success ? modeParsed.data : "Offline";
+      const dayOfWeek = sanitizeDayOfWeek(rawAction.dayOfWeek) ?? undefined;
+      const startTimeHm = sanitizeTimeHm(rawAction.startTimeHm) ?? undefined;
+      const rawDur = coerceNumber(rawAction.durationMin);
+      const durationMin =
+        rawDur !== null ? Math.max(30, Math.min(240, Math.round(rawDur))) : 90;
+
+      return {
+        type: "create_tutoring_class",
+        studentName,
+        subject,
+        feePerSession,
+        cycleLength,
+        mode,
+        ...(dayOfWeek ? { dayOfWeek } : {}),
+        ...(startTimeHm ? { startTimeHm } : {}),
+        durationMin,
       };
     }
 

@@ -244,4 +244,102 @@ describe("2. ChatProtocol: Anti-Injection Prompt, 3-Layer JSON Extraction, Dynam
     );
     assert.deepEqual(plainFallback.proposedActions, []);
   });
+
+  it("parses and validates full official university timetable actions (upsert_academic_course, delete_academic_course, create_tutoring_class)", () => {
+    const ctx = createSampleContext();
+    const llmTimetable = JSON.stringify({
+      reply: "Mình đã nhập toàn bộ thời khóa biểu chính thức cho bạn!",
+      mood: "happy",
+      proposedActions: [
+        {
+          type: "upsert_academic_course",
+          code: "INT2204",
+          name: "Lập trình hướng đối tượng",
+          dayOfWeek: "Thứ 2",
+          startTimeHm: "07:00",
+          endTimeHm: "09:40",
+          periodLabel: "Tiết 1–3",
+          room: "302-G2",
+          lecturer: "TS. Nguyễn Văn A",
+          bringNote: "Lớp K68-CNTT1",
+          credits: 3,
+          maxAllowedAbsences: 3,
+        },
+        {
+          type: "upsert_academic_course",
+          courseId: "crs_real_os_01",
+          code: "INT2203",
+          name: "Cấu trúc dữ liệu & Giải thuật",
+          dayOfWeek: 3,
+          startTimeHm: "09:50",
+          endTimeHm: "11:35",
+          periodLabel: "Tiết 4–5",
+          room: "405-E3",
+          lecturer: "PGS. Lê B",
+          bringNote: "Cập nhật phòng mới",
+          credits: 4,
+          maxAllowedAbsences: 3,
+        },
+        {
+          type: "delete_academic_course",
+          courseId: "crs_real_os_01",
+          courseName: "Hệ điều hành",
+          reason: "Thay TKB mới",
+        },
+        {
+          type: "delete_academic_course",
+          courseId: "crs_fake_999",
+          courseName: "Môn bịa",
+        },
+        {
+          type: "create_tutoring_class",
+          studentName: "Bảo An",
+          subject: "Toán 10",
+          feePerSession: 220000,
+          cycleLength: 8,
+          mode: "Online",
+          dayOfWeek: "Thứ 5",
+          startTimeHm: "19:30",
+          durationMin: 90,
+        },
+      ],
+      followUpChips: ["Kiểm tra trùng lịch"],
+    });
+
+    const parsed = parseAndValidateChatOutput(llmTimetable, ctx);
+    // Fake delete dropped -> 4 valid actions remain
+    assert.equal(parsed.proposedActions.length, 4);
+
+    const a0 = parsed.proposedActions[0];
+    assert.equal(a0?.type, "upsert_academic_course");
+    if (a0?.type === "upsert_academic_course") {
+      assert.equal(a0.courseId, undefined);
+      assert.equal(a0.code, "INT2204");
+      assert.equal(a0.dayOfWeek, 1); // Thứ 2 -> ISO 1
+      assert.equal(a0.room, "302-G2");
+      assert.equal(a0.lecturer, "TS. Nguyễn Văn A");
+    }
+
+    const a1 = parsed.proposedActions[1];
+    assert.equal(a1?.type, "upsert_academic_course");
+    if (a1?.type === "upsert_academic_course") {
+      assert.equal(a1.courseId, "crs_real_os_01");
+      assert.equal(a1.dayOfWeek, 3);
+      assert.equal(a1.room, "405-E3");
+    }
+
+    const a2 = parsed.proposedActions[2];
+    assert.equal(a2?.type, "delete_academic_course");
+    if (a2?.type === "delete_academic_course") {
+      assert.equal(a2.courseId, "crs_real_os_01");
+    }
+
+    const a3 = parsed.proposedActions[3];
+    assert.equal(a3?.type, "create_tutoring_class");
+    if (a3?.type === "create_tutoring_class") {
+      assert.equal(a3.studentName, "Bảo An");
+      assert.equal(a3.dayOfWeek, 4); // Thứ 5 -> ISO 4
+      assert.equal(a3.feePerSession, 220000);
+    }
+  });
 });

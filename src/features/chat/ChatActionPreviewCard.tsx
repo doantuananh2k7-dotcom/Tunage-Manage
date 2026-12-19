@@ -25,6 +25,7 @@ import type {
   ChatProposedAction,
   ChatSsotContext,
   CodeTechTag,
+  DayOfWeek,
   TimeBlockCategory,
 } from "../../../shared/contracts";
 import { cn } from "@/lib/cn";
@@ -64,12 +65,43 @@ const TIME_BLOCK_CATEGORY_LABELS: Readonly<Record<TimeBlockCategory, string>> =
     life: "Sinh hoạt",
   };
 
+const DAY_OF_WEEK_LABELS: Readonly<Record<DayOfWeek, string>> = {
+  1: "Thứ 2",
+  2: "Thứ 3",
+  3: "Thứ 4",
+  4: "Thứ 5",
+  5: "Thứ 6",
+  6: "Thứ 7",
+  7: "Chủ nhật",
+};
+
+const DAY_OF_WEEK_OPTIONS: readonly DayOfWeek[] = [1, 2, 3, 4, 5, 6, 7];
+
 function getActionMeta(action: ChatProposedAction): {
   readonly label: string;
   readonly Icon: typeof CalendarClock;
   readonly badgeClass: string;
 } {
   switch (action.type) {
+    case "upsert_academic_course":
+      return {
+        label: action.courseId ? "Cập nhật TKB" : "Môn học TKB",
+        Icon: BookOpen,
+        badgeClass:
+          "bg-primary/15 text-primary dark:bg-accent-lime/15 dark:text-accent-lime",
+      };
+    case "delete_academic_course":
+      return {
+        label: "Xóa môn TKB",
+        Icon: Trash2,
+        badgeClass: "bg-alert-coral/15 text-alert-coral",
+      };
+    case "create_tutoring_class":
+      return {
+        label: "Lớp dạy thêm mới",
+        Icon: GraduationCap,
+        badgeClass: "bg-emerald-500/15 text-emerald-600 dark:text-emerald-300",
+      };
     case "create_time_block":
       return {
         label: "Khung giờ mới",
@@ -251,12 +283,79 @@ export function ChatActionPreviewCard({
             )}
           </div>
         );
+
+      case "upsert_academic_course":
+        return (
+          <div className="space-y-1">
+            <div className="flex items-center gap-1.5">
+              <span className="rounded-md bg-surface-subtle px-1.5 py-0.5 font-mono text-[10.5px] font-extrabold text-primary dark:text-accent-lime">
+                {action.code}
+              </span>
+              <p className="truncate text-[13px] font-bold text-text-main">
+                {action.name}
+              </p>
+            </div>
+            <p className="tanage-tabular text-[11.5px] text-text-muted">
+              {DAY_OF_WEEK_LABELS[action.dayOfWeek]} · {action.startTimeHm}–
+              {action.endTimeHm}
+              {action.periodLabel ? ` (${action.periodLabel})` : ""} ·{" "}
+              {action.credits} TC
+            </p>
+            {(action.room || action.lecturer || action.bringNote) && (
+              <p className="text-[11.5px] text-text-muted">
+                {[
+                  action.room ? `Phòng ${action.room}` : "",
+                  action.lecturer ? `GV: ${action.lecturer}` : "",
+                  action.bringNote || "",
+                ]
+                  .filter(Boolean)
+                  .join(" · ")}
+              </p>
+            )}
+          </div>
+        );
+
+      case "delete_academic_course":
+        return (
+          <div className="space-y-1">
+            <p className="text-[13px] font-bold text-alert-coral">
+              Xóa môn: {action.courseName}
+            </p>
+            {action.reason && (
+              <p className="text-[11.5px] text-text-muted">{action.reason}</p>
+            )}
+          </div>
+        );
+
+      case "create_tutoring_class":
+        return (
+          <div className="space-y-1">
+            <div className="flex items-baseline justify-between gap-2">
+              <p className="text-[13px] font-bold text-text-main">
+                {action.studentName} · {action.subject}
+              </p>
+              <span className="tanage-tabular shrink-0 font-mono text-[12px] font-extrabold text-highlight-gold">
+                {maskSensitiveAmount(
+                  formatVnd(action.feePerSession),
+                  privacyMode,
+                )}
+                /buổi
+              </span>
+            </div>
+            <p className="tanage-tabular text-[11.5px] text-text-muted">
+              Chu kỳ {action.cycleLength} buổi · {action.mode}
+              {action.dayOfWeek && action.startTimeHm
+                ? ` · ${DAY_OF_WEEK_LABELS[action.dayOfWeek]} ${action.startTimeHm} (${action.durationMin}p)`
+                : ""}
+            </p>
+          </div>
+        );
     }
   };
 
   const renderInlineEditor = () => {
     const inputCls =
-      "w-full rounded-xl border border-border-glass bg-canvas px-2.5 py-1.5 text-[13px] text-text-main focus:border-accent-lime focus:outline-none";
+      "w-full rounded-xl border border-border-glass bg-canvas px-2.5 py-1.5 text-[16px] leading-snug text-text-main focus:border-accent-lime focus:outline-none";
 
     switch (action.type) {
       case "create_time_block":
@@ -731,8 +830,250 @@ export function ChatActionPreviewCard({
                   code: e.target.value,
                 })
               }
-              className={cn(inputCls, "font-mono text-[12px]")}
+              className={cn(inputCls, "font-mono text-[14px]")}
             />
+          </div>
+        );
+
+      case "upsert_academic_course":
+        return (
+          <div className="mt-2 space-y-2 border-t border-border-glass/70 pt-2">
+            <div className="grid grid-cols-3 gap-2">
+              <input
+                type="text"
+                aria-label="Mã học phần"
+                placeholder="Mã môn"
+                value={action.code}
+                onChange={(e) =>
+                  onUpdateAction(draft.draftId, {
+                    ...action,
+                    code: e.target.value,
+                  })
+                }
+                className={cn(inputCls, "font-mono")}
+              />
+              <input
+                type="text"
+                aria-label="Tên môn học"
+                placeholder="Tên môn học"
+                value={action.name}
+                onChange={(e) =>
+                  onUpdateAction(draft.draftId, {
+                    ...action,
+                    name: e.target.value,
+                  })
+                }
+                className={cn(inputCls, "col-span-2")}
+              />
+            </div>
+            <div className="grid grid-cols-3 gap-2">
+              <select
+                aria-label="Thứ trong tuần"
+                value={action.dayOfWeek}
+                onChange={(e) =>
+                  onUpdateAction(draft.draftId, {
+                    ...action,
+                    dayOfWeek: Number.parseInt(e.target.value, 10) as DayOfWeek,
+                  })
+                }
+                className={inputCls}
+              >
+                {DAY_OF_WEEK_OPTIONS.map((d) => (
+                  <option key={d} value={d}>
+                    {DAY_OF_WEEK_LABELS[d]}
+                  </option>
+                ))}
+              </select>
+              <input
+                type="time"
+                aria-label="Giờ bắt đầu"
+                value={action.startTimeHm}
+                onChange={(e) =>
+                  onUpdateAction(draft.draftId, {
+                    ...action,
+                    startTimeHm: e.target.value,
+                  })
+                }
+                className={inputCls}
+              />
+              <input
+                type="time"
+                aria-label="Giờ kết thúc"
+                value={action.endTimeHm}
+                onChange={(e) =>
+                  onUpdateAction(draft.draftId, {
+                    ...action,
+                    endTimeHm: e.target.value,
+                  })
+                }
+                className={inputCls}
+              />
+            </div>
+            <div className="grid grid-cols-2 gap-2">
+              <input
+                type="text"
+                aria-label="Phòng học"
+                placeholder="Phòng học (VD 302-G2)"
+                value={action.room}
+                onChange={(e) =>
+                  onUpdateAction(draft.draftId, {
+                    ...action,
+                    room: e.target.value,
+                  })
+                }
+                className={inputCls}
+              />
+              <input
+                type="text"
+                aria-label="Giảng viên"
+                placeholder="Giảng viên"
+                value={action.lecturer}
+                onChange={(e) =>
+                  onUpdateAction(draft.draftId, {
+                    ...action,
+                    lecturer: e.target.value,
+                  })
+                }
+                className={inputCls}
+              />
+            </div>
+            <div className="grid grid-cols-3 gap-2">
+              <input
+                type="text"
+                aria-label="Tiết học"
+                placeholder="Tiết 1–3"
+                value={action.periodLabel}
+                onChange={(e) =>
+                  onUpdateAction(draft.draftId, {
+                    ...action,
+                    periodLabel: e.target.value,
+                  })
+                }
+                className={inputCls}
+              />
+              <input
+                type="text"
+                aria-label="Lớp / Ghi chú"
+                placeholder="Lớp / Nhóm"
+                value={action.bringNote}
+                onChange={(e) =>
+                  onUpdateAction(draft.draftId, {
+                    ...action,
+                    bringNote: e.target.value,
+                  })
+                }
+                className={inputCls}
+              />
+              <input
+                type="number"
+                min={1}
+                max={20}
+                aria-label="Số tín chỉ"
+                value={action.credits}
+                onChange={(e) => {
+                  const val = Number.parseInt(e.target.value, 10);
+                  if (Number.isFinite(val)) {
+                    onUpdateAction(draft.draftId, {
+                      ...action,
+                      credits: Math.max(1, Math.min(20, val)),
+                    });
+                  }
+                }}
+                className={inputCls}
+              />
+            </div>
+          </div>
+        );
+
+      case "delete_academic_course":
+        return (
+          <div className="mt-2 border-t border-border-glass/70 pt-2 text-[12px] text-text-muted">
+            Xác nhận xóa môn <strong>{action.courseName}</strong> khỏi thời khóa
+            biểu (có thể Hoàn tác sau khi lưu).
+          </div>
+        );
+
+      case "create_tutoring_class":
+        return (
+          <div className="mt-2 space-y-2 border-t border-border-glass/70 pt-2">
+            <div className="grid grid-cols-2 gap-2">
+              <input
+                type="text"
+                aria-label="Tên học sinh"
+                placeholder="Tên học sinh"
+                value={action.studentName}
+                onChange={(e) =>
+                  onUpdateAction(draft.draftId, {
+                    ...action,
+                    studentName: e.target.value,
+                  })
+                }
+                className={inputCls}
+              />
+              <input
+                type="text"
+                aria-label="Môn dạy"
+                placeholder="Môn dạy"
+                value={action.subject}
+                onChange={(e) =>
+                  onUpdateAction(draft.draftId, {
+                    ...action,
+                    subject: e.target.value,
+                  })
+                }
+                className={inputCls}
+              />
+            </div>
+            <div className="grid grid-cols-3 gap-2">
+              <input
+                type="number"
+                min={0}
+                step={10000}
+                aria-label="Học phí/buổi"
+                value={action.feePerSession}
+                onChange={(e) => {
+                  const val = Number.parseInt(e.target.value, 10);
+                  if (Number.isFinite(val) && val >= 0) {
+                    onUpdateAction(draft.draftId, {
+                      ...action,
+                      feePerSession: val,
+                    });
+                  }
+                }}
+                className={inputCls}
+              />
+              <input
+                type="number"
+                min={1}
+                max={60}
+                aria-label="Chu kỳ buổi"
+                value={action.cycleLength}
+                onChange={(e) => {
+                  const val = Number.parseInt(e.target.value, 10);
+                  if (Number.isFinite(val)) {
+                    onUpdateAction(draft.draftId, {
+                      ...action,
+                      cycleLength: Math.max(1, Math.min(60, val)),
+                    });
+                  }
+                }}
+                className={inputCls}
+              />
+              <select
+                aria-label="Hình thức dạy"
+                value={action.mode}
+                onChange={(e) =>
+                  onUpdateAction(draft.draftId, {
+                    ...action,
+                    mode: e.target.value === "Online" ? "Online" : "Offline",
+                  })
+                }
+                className={inputCls}
+              >
+                <option value="Offline">Offline</option>
+                <option value="Online">Online</option>
+              </select>
+            </div>
           </div>
         );
     }

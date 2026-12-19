@@ -43,8 +43,8 @@ export const BotMascot = memo(function BotMascot({
       : variant === "avatar"
         ? 30
         : compact
-          ? 84
-          : 124);
+          ? 92
+          : 136);
 
   const imgSrc = isHero ? taBotHeroSrc : taBotHeadSrc;
 
@@ -82,12 +82,7 @@ export const BotMascot = memo(function BotMascot({
             draggable={false}
             loading={variant === "header" ? "eager" : "lazy"}
             decoding="async"
-            className={cn(
-              "pointer-events-none h-full w-full object-contain select-none",
-              isHero
-                ? "drop-shadow-[0_10px_18px_rgba(6,24,18,0.22)]"
-                : "drop-shadow-[0_4px_8px_rgba(6,24,18,0.22)]",
-            )}
+            className="pointer-events-none h-full w-full object-contain select-none"
           />
           {/* Subtle Specular Glint Sweep on thinking / happy states */}
           <span className="ta-bot-sheen pointer-events-none absolute inset-[8%] overflow-hidden rounded-full" />

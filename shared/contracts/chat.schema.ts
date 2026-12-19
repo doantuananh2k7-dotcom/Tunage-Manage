@@ -22,9 +22,9 @@ import {
  * ========================================================================== */
 
 export const CHAT_HISTORY_MAX_MESSAGES = 12 as const;
-export const CHAT_MESSAGE_MAX_CHARS = 2_000 as const;
+export const CHAT_MESSAGE_MAX_CHARS = 8_000 as const;
 export const CHAT_IMAGE_MAX_BASE64_CHARS = 1_500_000 as const;
-export const CHAT_MAX_PROPOSED_ACTIONS = 10 as const;
+export const CHAT_MAX_PROPOSED_ACTIONS = 25 as const;
 export const CHAT_MAX_DEADLINE_SUBTASKS = 6 as const;
 export const CHAT_MAX_FOLLOWUP_CHIPS = 4 as const;
 
@@ -167,12 +167,15 @@ export const ChatTutoringClassAllowlistItemSchema = z.object({
 
 export const ChatCourseAllowlistItemSchema = z.object({
   id: EntityIdSchema,
+  code: z.string().max(32).optional(),
   name: z.string().trim().min(1).max(200),
   dayOfWeek: DayOfWeekSchema,
   startTimeHm: TimeHmSchema,
   endTimeHm: TimeHmSchema,
+  periodLabel: z.string().max(60).optional(),
   room: z.string().max(80),
   lecturer: z.string().max(120),
+  credits: z.number().int().min(1).max(20).optional(),
   absentCount: NonNegativeIntSchema,
   maxAllowedAbsences: z.number().int().min(1).max(50),
 });
@@ -430,6 +433,41 @@ export const SaveCodelabSnippetActionSchema = z.object({
   code: z.string().max(20_000),
 });
 
+export const UpsertAcademicCourseActionSchema = z.object({
+  type: z.literal("upsert_academic_course"),
+  courseId: EntityIdSchema.optional(),
+  code: z.string().trim().min(1).max(32),
+  name: z.string().trim().min(1).max(200),
+  dayOfWeek: DayOfWeekSchema,
+  startTimeHm: TimeHmSchema,
+  endTimeHm: TimeHmSchema,
+  periodLabel: z.string().trim().max(60).default(""),
+  room: z.string().trim().max(80).default(""),
+  lecturer: z.string().trim().max(120).default(""),
+  bringNote: z.string().trim().max(500).default(""),
+  credits: z.number().int().min(1).max(20).default(3),
+  maxAllowedAbsences: z.number().int().min(1).max(50).default(3),
+});
+
+export const DeleteAcademicCourseActionSchema = z.object({
+  type: z.literal("delete_academic_course"),
+  courseId: EntityIdSchema,
+  courseName: z.string().trim().min(1).max(200),
+  reason: z.string().trim().max(240).optional(),
+});
+
+export const CreateTutoringClassActionSchema = z.object({
+  type: z.literal("create_tutoring_class"),
+  studentName: z.string().trim().min(1).max(120),
+  subject: z.string().trim().min(1).max(160),
+  feePerSession: NonNegativeMoneySchema,
+  cycleLength: z.number().int().min(1).max(60).default(8),
+  mode: TutoringSessionModeSchema.default("Offline"),
+  dayOfWeek: DayOfWeekSchema.optional(),
+  startTimeHm: TimeHmSchema.optional(),
+  durationMin: z.number().int().min(30).max(240).default(90),
+});
+
 export const ChatProposedActionSchema = z.discriminatedUnion("type", [
   CreateTimeBlockActionSchema,
   LogExpenseActionSchema,
@@ -437,6 +475,9 @@ export const ChatProposedActionSchema = z.discriminatedUnion("type", [
   RescheduleScheduleItemActionSchema,
   CreateAcademicDeadlineActionSchema,
   SaveCodelabSnippetActionSchema,
+  UpsertAcademicCourseActionSchema,
+  DeleteAcademicCourseActionSchema,
+  CreateTutoringClassActionSchema,
 ]);
 
 export type CreateTimeBlockAction = z.infer<typeof CreateTimeBlockActionSchema>;
@@ -452,6 +493,15 @@ export type CreateAcademicDeadlineAction = z.infer<
 >;
 export type SaveCodelabSnippetAction = z.infer<
   typeof SaveCodelabSnippetActionSchema
+>;
+export type UpsertAcademicCourseAction = z.infer<
+  typeof UpsertAcademicCourseActionSchema
+>;
+export type DeleteAcademicCourseAction = z.infer<
+  typeof DeleteAcademicCourseActionSchema
+>;
+export type CreateTutoringClassAction = z.infer<
+  typeof CreateTutoringClassActionSchema
 >;
 export type ChatProposedAction = z.infer<typeof ChatProposedActionSchema>;
 

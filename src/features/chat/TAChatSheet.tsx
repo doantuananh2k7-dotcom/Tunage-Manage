@@ -27,7 +27,10 @@ import type {
   ChatMood,
   PillarTabId,
 } from "../../../shared/contracts";
-import { CHAT_HISTORY_MAX_MESSAGES } from "../../../shared/contracts";
+import {
+  CHAT_HISTORY_MAX_MESSAGES,
+  CHAT_MESSAGE_MAX_CHARS,
+} from "../../../shared/contracts";
 import { useShellPortal } from "@/app/shell/shell-portal-context";
 import { grantFilePickerGrace } from "@/auth/appLock";
 import { useOptionalAppLock } from "@/features/auth-ui/AppLockGuard";
@@ -108,6 +111,8 @@ const EMPTY_DEDUPE_REF: DedupeReferenceData = {
   tutoringSessions: [],
   deadlines: [],
   snippets: [],
+  courses: [],
+  tutoringClasses: [],
 };
 
 export function TAChatSheet({
@@ -150,7 +155,7 @@ export function TAChatSheet({
 
   const fileInputRef = useRef<HTMLInputElement | null>(null);
   const textareaRef = useRef<HTMLTextAreaElement | null>(null);
-  const scrollEndRef = useRef<HTMLDivElement | null>(null);
+  const scrollContainerRef = useRef<HTMLDivElement | null>(null);
   const abortControllerRef = useRef<AbortController | null>(null);
 
   const messages = sessionState.messages;
@@ -198,10 +203,24 @@ export function TAChatSheet({
     }
   }, [open]);
 
-  // Auto-scroll to bottom when new messages arrive
+  // Auto-grow multimodal textarea smoothly up to 132px (5 lines), zero jump/clip
+  useEffect(() => {
+    const el = textareaRef.current;
+    if (!el) return;
+    el.style.height = "auto";
+    const nextHeight = Math.min(132, Math.max(24, el.scrollHeight));
+    el.style.height = `${nextHeight}px`;
+  }, [inputText, open]);
+
+  // Scroll ONLY the inner chat scroll container (NEVER scrollIntoView which fights visualViewport on iOS!)
   useEffect(() => {
     if (!open) return;
-    scrollEndRef.current?.scrollIntoView({ behavior: "smooth", block: "end" });
+    const container = scrollContainerRef.current;
+    if (!container) return;
+    const rafId = window.requestAnimationFrame(() => {
+      container.scrollTop = container.scrollHeight;
+    });
+    return () => window.cancelAnimationFrame(rafId);
   }, [messages.length, sending, open]);
 
   // Build SSOT context & dedupe reference data
@@ -220,6 +239,8 @@ export function TAChatSheet({
       tutoringSessions: snapshot.tutoringSessions,
       deadlines: snapshot.deadlines,
       snippets: snapshot.snippets,
+      courses: snapshot.courses,
+      tutoringClasses: snapshot.tutoringClasses,
     };
   }, [snapshot]);
 
@@ -512,7 +533,7 @@ export function TAChatSheet({
         .slice(-CHAT_HISTORY_MAX_MESSAGES)
         .map((m) => ({
           role: m.role,
-          content: m.content.slice(0, 2_000),
+          content: m.content.slice(0, CHAT_MESSAGE_MAX_CHARS),
         }));
 
       setSessionState((prev) => ({
@@ -594,6 +615,8 @@ export function TAChatSheet({
           tutoringSessions: liveSnap.tutoringSessions,
           deadlines: liveSnap.deadlines,
           snippets: liveSnap.snippets,
+          courses: liveSnap.courses,
+          tutoringClasses: liveSnap.tutoringClasses,
         };
 
         const drafts = buildProposalDraftsWithDedupe(
@@ -738,7 +761,7 @@ export function TAChatSheet({
       dismissible={!hasUnsaved}
     >
       <Drawer.Portal>
-        <Drawer.Overlay className="fixed inset-0 z-70 bg-black/62 backdrop-blur-[2px]" />
+        <Drawer.Overlay className="fixed inset-0 z-70 bg-black/62" />
         <Drawer.Content
           style={sheetStyle}
           onAnimationEnd={onAnimationEnd}
@@ -811,6 +834,7 @@ export function TAChatSheet({
 
           {/* Main Scrollable Thread / Welcome Screen */}
           <div
+            ref={scrollContainerRef}
             data-tanage-scroll="true"
             className="tanage-scroll-region min-h-0 flex-1 overflow-y-auto overscroll-contain px-4 py-3"
           >
@@ -1060,14 +1084,19 @@ export function TAChatSheet({
                         size={30}
                       />
                     </div>
-                    <div className="inline-flex items-center gap-2 rounded-2xl border border-border-glass bg-surface-subtle/75 px-3.5 py-2 text-[12.5px] font-semibold text-text-muted">
-                      <Loader2 className="h-3.5 w-3.5 animate-spin text-primary dark:text-accent-lime" />
-                      <span>TA-Bot đang suy nghĩ...</span>
+                    <div className="inline-flex items-center gap-2.5 rounded-2xl border border-border-glass bg-surface-subtle/85 px-3.5 py-2.5 text-[12.5px] font-semibold text-text-muted">
+                      <span
+                        aria-hidden="true"
+                        className="inline-flex items-center gap-1"
+                      >
+                        <span className="h-1.5 w-1.5 animate-pulse rounded-full bg-primary dark:bg-accent-lime" />
+                        <span className="h-1.5 w-1.5 animate-pulse rounded-full bg-primary [animation-delay:180ms] dark:bg-accent-lime" />
+                        <span className="h-1.5 w-1.5 animate-pulse rounded-full bg-primary [animation-delay:360ms] dark:bg-accent-lime" />
+                      </span>
+                      <span>TA-Bot đang xử lý...</span>
                     </div>
                   </div>
                 )}
-
-                <div ref={scrollEndRef} />
               </div>
             )}
           </div>
@@ -1175,13 +1204,14 @@ export function TAChatSheet({
                 <ClipboardPaste className="h-4.5 w-4.5" aria-hidden="true" />
               </button>
 
-              {/* Multimodal Textarea */}
-              <div className="min-w-0 flex-1 rounded-2xl border border-border-glass bg-canvas px-3 py-2 focus-within:border-accent-lime">
+              {/* Multimodal Auto-Grow Textarea (16px prevents iOS Safari zoom!) */}
+              <div className="flex min-h-[42px] min-w-0 flex-1 items-center rounded-2xl border border-border-glass bg-canvas px-3 py-2 focus-within:border-accent-lime">
                 <textarea
                   ref={textareaRef}
                   rows={1}
                   value={inputText}
-                  maxLength={2000}
+                  maxLength={CHAT_MESSAGE_MAX_CHARS}
+                  enterKeyHint="send"
                   onChange={(e) => setInputText(e.target.value)}
                   onFocus={() => {
                     setInputFocused(true);
@@ -1193,9 +1223,9 @@ export function TAChatSheet({
                   placeholder={
                     isOffline
                       ? 'Offline: nhập "cà phê 45k" để tách nhanh 0ms...'
-                      : "Nhắn TA-Bot, dán hóa đơn/lịch, hoặc gửi ảnh..."
+                      : "Nhắn TA-Bot, dán TKB/hóa đơn hoặc gửi ảnh..."
                   }
-                  className="max-h-24 w-full resize-none bg-transparent text-[15px] leading-snug text-text-main placeholder:text-text-muted/75 focus:outline-none"
+                  className="block max-h-[132px] w-full resize-none overflow-y-auto bg-transparent text-[16px] leading-[22px] text-text-main placeholder:text-text-muted/70 focus:outline-none"
                 />
               </div>
 
@@ -1247,7 +1277,7 @@ export function TAChatSheet({
               aria-modal="true"
               aria-labelledby="ta-bot-unsaved-title"
               aria-describedby="ta-bot-unsaved-desc"
-              className="absolute inset-0 z-20 flex items-center justify-center bg-black/55 p-5 backdrop-blur-[2px]"
+              className="absolute inset-0 z-20 flex items-center justify-center bg-black/60 p-5"
             >
               <div className="w-full max-w-[340px] rounded-3xl border border-border-glass bg-surface-solid p-4 shadow-2xl">
                 <div className="flex items-center gap-2.5">

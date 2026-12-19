@@ -28,7 +28,7 @@ import type {
  * ========================================================================== */
 
 export const WALL_CLOCK_BUDGET_MS = 25_000 as const;
-export const PER_ATTEMPT_MAX_MS = 12_000 as const;
+export const PER_ATTEMPT_MAX_MS = 20_000 as const;
 export const MAX_ATTEMPTS_PER_REQUEST = 4 as const;
 export const MIN_REMAINING_MS_FOR_RETRY = 3_000 as const;
 export const PING_TIMEOUT_MS = 8_000 as const;
@@ -443,7 +443,7 @@ function buildGeminiRequest(
   const omitTemperature = isGeminiTemperatureUnsupportedModel(model);
 
   const generationConfig: Record<string, unknown> = {
-    maxOutputTokens: isReasoning ? 4096 : 2048,
+    maxOutputTokens: isReasoning ? 8192 : 4096,
   };
   if (!omitTemperature) {
     generationConfig.temperature = 0.25;

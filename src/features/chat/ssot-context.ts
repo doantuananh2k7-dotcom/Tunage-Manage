@@ -293,12 +293,15 @@ export function buildChatSsotContextFromSnapshot(
     .slice(0, 60)
     .map((crs) => ({
       id: crs.id,
+      code: crs.code,
       name: crs.name,
       dayOfWeek: crs.dayOfWeek,
       startTimeHm: crs.startTimeHm,
       endTimeHm: crs.endTimeHm,
+      periodLabel: crs.periodLabel,
       room: crs.room,
       lecturer: crs.lecturer,
+      credits: crs.credits,
       absentCount: crs.absentCount,
       maxAllowedAbsences: crs.maxAllowedAbsences,
     }));

@@ -5,10 +5,12 @@ import { enqueueOutboxOp, recordUndoEntry } from "@/db/journal-ops";
 import { db, nowSynced, toPlainPayload } from "@/db/tanage-db";
 import type {
   AcademicDeadlineRecord,
+  CourseScheduleRecord,
   EntityTableName,
   ExpenseRecord,
   SnippetBugRecord,
   TimeBlockRecord,
+  TutoringClassRecord,
   TutoringSessionRecord,
   UndoPatch,
 } from "@/db/tanage-db";
@@ -434,6 +436,221 @@ export async function commitChatProposalsBatch(
                 entityId: snippetId,
               });
               touchedTables.add("snippets");
+              committedCount += 1;
+              break;
+            }
+
+            case "upsert_academic_course": {
+              const existing = action.courseId
+                ? await db.courses.get(action.courseId)
+                : undefined;
+
+              if (existing && existing.deletedAt === null) {
+                const next: CourseScheduleRecord = {
+                  ...existing,
+                  code: action.code.trim() || existing.code,
+                  name: action.name.trim() || existing.name,
+                  dayOfWeek: action.dayOfWeek,
+                  startTimeHm: action.startTimeHm,
+                  endTimeHm: action.endTimeHm,
+                  periodLabel: action.periodLabel.trim(),
+                  room: action.room.trim(),
+                  lecturer: action.lecturer.trim(),
+                  bringNote: action.bringNote.trim(),
+                  credits: Math.max(1, Math.min(20, Math.round(action.credits))),
+                  maxAllowedAbsences: Math.max(
+                    1,
+                    Math.min(50, Math.round(action.maxAllowedAbsences)),
+                  ),
+                  updatedAt: now,
+                  syncStatus: "pending",
+                };
+
+                await db.courses.put(next);
+                await enqueueOutboxOp({
+                  entityTable: "courses",
+                  entityId: existing.id,
+                  operation: "UPDATE",
+                  payload: toPlainPayload(next),
+                  baseUpdatedAt: existing.updatedAt,
+                  baseSnapshot: toPlainPayload(existing),
+                  changedFields: [
+                    "code",
+                    "name",
+                    "dayOfWeek",
+                    "startTimeHm",
+                    "endTimeHm",
+                    "periodLabel",
+                    "room",
+                    "lecturer",
+                    "bringNote",
+                    "credits",
+                    "maxAllowedAbsences",
+                  ],
+                  clientTimestamp: now,
+                });
+                undoPatches.push({
+                  kind: "field_patch",
+                  table: "courses",
+                  entityId: existing.id,
+                  previousFields: {
+                    code: existing.code,
+                    name: existing.name,
+                    dayOfWeek: existing.dayOfWeek,
+                    startTimeHm: existing.startTimeHm,
+                    endTimeHm: existing.endTimeHm,
+                    periodLabel: existing.periodLabel,
+                    room: existing.room,
+                    lecturer: existing.lecturer,
+                    bringNote: existing.bringNote,
+                    credits: existing.credits,
+                    maxAllowedAbsences: existing.maxAllowedAbsences,
+                  },
+                });
+                touchedTables.add("courses");
+                committedCount += 1;
+              } else {
+                const courseId = createSafeId("crs");
+                const record: CourseScheduleRecord = {
+                  id: courseId,
+                  code: action.code.trim(),
+                  name: action.name.trim(),
+                  dayOfWeek: action.dayOfWeek,
+                  startTimeHm: action.startTimeHm,
+                  endTimeHm: action.endTimeHm,
+                  periodLabel: action.periodLabel.trim(),
+                  room: action.room.trim(),
+                  lecturer: action.lecturer.trim(),
+                  bringNote: action.bringNote.trim(),
+                  credits: Math.max(1, Math.min(20, Math.round(action.credits))),
+                  syllabusNote: "",
+                  attendedCount: 0,
+                  lastCheckInDateKey: null,
+                  absentCount: 0,
+                  maxAllowedAbsences: Math.max(
+                    1,
+                    Math.min(50, Math.round(action.maxAllowedAbsences)),
+                  ),
+                  updatedAt: now,
+                  syncStatus: "pending",
+                  deletedAt: null,
+                  hasEverSynced: false,
+                };
+
+                await db.courses.put(record);
+                await enqueueOutboxOp({
+                  entityTable: "courses",
+                  entityId: courseId,
+                  operation: "CREATE",
+                  payload: toPlainPayload(record),
+                  baseUpdatedAt: null,
+                  baseSnapshot: null,
+                  clientTimestamp: now,
+                });
+                undoPatches.push({
+                  kind: "create_inverse",
+                  table: "courses",
+                  entityId: courseId,
+                });
+                touchedTables.add("courses");
+                committedCount += 1;
+              }
+              break;
+            }
+
+            case "delete_academic_course": {
+              const target = await db.courses.get(action.courseId);
+              if (!target || target.deletedAt !== null) {
+                skippedCount += 1;
+                break;
+              }
+              const next: CourseScheduleRecord = {
+                ...target,
+                deletedAt: now,
+                updatedAt: now,
+                syncStatus: "pending",
+              };
+              await db.courses.put(next);
+              await enqueueOutboxOp({
+                entityTable: "courses",
+                entityId: target.id,
+                operation: "DELETE",
+                payload: toPlainPayload(next),
+                baseUpdatedAt: target.updatedAt,
+                baseSnapshot: toPlainPayload(target),
+                clientTimestamp: now,
+              });
+              undoPatches.push({
+                kind: "field_patch",
+                table: "courses",
+                entityId: target.id,
+                previousFields: {
+                  deletedAt: target.deletedAt,
+                },
+              });
+              touchedTables.add("courses");
+              committedCount += 1;
+              break;
+            }
+
+            case "create_tutoring_class": {
+              const classId = createSafeId("cls");
+              const recurringSlots =
+                action.dayOfWeek && action.startTimeHm
+                  ? [
+                      {
+                        dayOfWeek: action.dayOfWeek,
+                        startTimeHm: action.startTimeHm,
+                        durationMin: Math.max(
+                          30,
+                          Math.min(240, Math.round(action.durationMin)),
+                        ),
+                        mode: action.mode,
+                      },
+                    ]
+                  : [];
+
+              const record: TutoringClassRecord = {
+                id: classId,
+                studentName: action.studentName.trim(),
+                subject: action.subject.trim(),
+                phone: "",
+                feePerSession: Math.max(0, Math.round(action.feePerSession)),
+                cycleLength: Math.max(
+                  1,
+                  Math.min(60, Math.round(action.cycleLength)),
+                ),
+                taughtInCycle: 0,
+                unpaidAmount: 0,
+                collectedByMonth: {},
+                cycleEpoch: 1,
+                paymentHistory: [],
+                lessonLogs: [],
+                understanding: 4,
+                nextHomework: "",
+                recurringSlots,
+                updatedAt: now,
+                syncStatus: "pending",
+                deletedAt: null,
+                hasEverSynced: false,
+              };
+
+              await db.tutoringClasses.put(record);
+              await enqueueOutboxOp({
+                entityTable: "tutoringClasses",
+                entityId: classId,
+                operation: "CREATE",
+                payload: toPlainPayload(record),
+                baseUpdatedAt: null,
+                baseSnapshot: null,
+                clientTimestamp: now,
+              });
+              undoPatches.push({
+                kind: "create_inverse",
+                table: "tutoringClasses",
+                entityId: classId,
+              });
+              touchedTables.add("tutoringClasses");
               committedCount += 1;
               break;
             }

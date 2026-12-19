@@ -85,14 +85,14 @@ export const SUGGESTION_CHIPS_BY_TAB: Readonly<
     ],
     quickCreate: [
       {
+        label: "Nhập thời khóa biểu chính thức",
+        prompt:
+          "Hãy hướng dẫn hoặc nhập thời khóa biểu đại học chính thức giúp mình (mã môn, tên môn, thứ, tiết/giờ, phòng, giảng viên).",
+      },
+      {
         label: "Tạo deadline bài tập lớn",
         prompt:
           "Đề xuất tạo 1 deadline bài tập lớn cho môn học gần nhất kèm 4 bước subtasks cụ thể.",
-      },
-      {
-        label: "Lên lịch ôn thi vào khe trống",
-        prompt:
-          "Dựa trên freeSlots14d, tạo các khung giờ ôn tập cho kỳ thi / deadline gần nhất.",
       },
     ],
   },

@@ -12,7 +12,7 @@ import type {
  *   so the UI stops gracefully without showing a red error bubble.
  * ========================================================================== */
 
-export const CHAT_CLIENT_TIMEOUT_MS = 28_000 as const;
+export const CHAT_CLIENT_TIMEOUT_MS = 32_000 as const;
 
 export type ChatApiResult<T> =
   | { readonly ok: true; readonly status: number; readonly data: T }

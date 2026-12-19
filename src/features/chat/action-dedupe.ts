@@ -2,9 +2,11 @@ import { normalizeExpenseCategoryToCanonical } from "../../../shared/contracts";
 import type { ChatProposedAction } from "../../../shared/contracts";
 import type {
   AcademicDeadlineRecord,
+  CourseScheduleRecord,
   ExpenseRecord,
   SnippetBugRecord,
   TimeBlockRecord,
+  TutoringClassRecord,
   TutoringSessionRecord,
 } from "@/db/tanage-db";
 import { extractDateKeyFromIsoVN, parseHmToMinutes } from "@/lib/date-vn";
@@ -46,6 +48,14 @@ export interface DedupeReferenceData {
   readonly snippets: readonly Pick<
     SnippetBugRecord,
     "id" | "techTag" | "title" | "code" | "deletedAt"
+  >[];
+  readonly courses?: readonly Pick<
+    CourseScheduleRecord,
+    "id" | "code" | "name" | "dayOfWeek" | "startTimeHm" | "room" | "deletedAt"
+  >[];
+  readonly tutoringClasses?: readonly Pick<
+    TutoringClassRecord,
+    "id" | "studentName" | "subject" | "deletedAt"
   >[];
 }
 
@@ -202,6 +212,53 @@ export function detectDuplicateAction(
         return {
           suspectedDuplicate: true,
           duplicateReason: `Đã có snippet "${found.title}" (${found.techTag}) trong Code Lab.`,
+        };
+      }
+      return { suspectedDuplicate: false, duplicateReason: null };
+    }
+
+    case "upsert_academic_course": {
+      // Explicit update of an existing courseId is intentional, NOT a duplicate
+      if (action.courseId) {
+        return { suspectedDuplicate: false, duplicateReason: null };
+      }
+      const targetStart = parseHmToMinutes(action.startTimeHm);
+      const found = (ref.courses ?? []).find((crs) => {
+        if (crs.deletedAt !== null) return false;
+        if (crs.dayOfWeek !== action.dayOfWeek) return false;
+        const existingStart = parseHmToMinutes(crs.startTimeHm);
+        const closeInTime = Math.abs(existingStart - targetStart) <= 15;
+        if (!closeInTime) return false;
+        return (
+          textsLookSimilar(crs.name, action.name) ||
+          (crs.code.trim().toLowerCase() === action.code.trim().toLowerCase() &&
+            crs.code.trim().length >= 3)
+        );
+      });
+      if (found) {
+        return {
+          suspectedDuplicate: true,
+          duplicateReason: `Đã có môn "${found.name}" (${found.code}) lúc ${found.startTimeHm} ${found.dayOfWeek === 7 ? "Chủ nhật" : `Thứ ${found.dayOfWeek + 1}`}.`,
+        };
+      }
+      return { suspectedDuplicate: false, duplicateReason: null };
+    }
+
+    case "delete_academic_course":
+      return { suspectedDuplicate: false, duplicateReason: null };
+
+    case "create_tutoring_class": {
+      const found = (ref.tutoringClasses ?? []).find((cls) => {
+        if (cls.deletedAt !== null) return false;
+        return (
+          textsLookSimilar(cls.studentName, action.studentName) &&
+          textsLookSimilar(cls.subject, action.subject)
+        );
+      });
+      if (found) {
+        return {
+          suspectedDuplicate: true,
+          duplicateReason: `Đã có lớp gia sư ${found.studentName} · ${found.subject}.`,
         };
       }
       return { suspectedDuplicate: false, duplicateReason: null };

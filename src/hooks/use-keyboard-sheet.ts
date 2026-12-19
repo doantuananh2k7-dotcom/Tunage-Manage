@@ -1,5 +1,5 @@
-import { useCallback, useEffect, useRef, useState } from "react";
-import type { CSSProperties } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import type { AnimationEvent as ReactAnimationEvent, CSSProperties } from "react";
 import { isEditableElementFocused } from "@/hooks/use-visual-viewport-keyboard";
 
 /* ============================================================================
@@ -24,7 +24,7 @@ export interface KeyboardSheetGeometry {
   readonly isKeyboardOpen: boolean;
   readonly viewportHeight: number;
   readonly forceSync: () => void;
-  readonly onAnimationEnd: () => void;
+  readonly onAnimationEnd: (event?: ReactAnimationEvent<HTMLElement>) => void;
 }
 
 function readSafeAreaTopPx(minClearancePx: number): number {
@@ -104,15 +104,6 @@ export function useKeyboardSheet(
       : 0;
     const isKeyboardOpen = editableFocused && (kbInset > 80 || kbDrop > 110);
 
-    // Prevent iOS Safari from pushing the document scroll offset underneath the Vaul drawer
-    if (open && (window.scrollY !== 0 || window.scrollX !== 0)) {
-      try {
-        window.scrollTo(0, 0);
-      } catch {
-        // Ignore non-scrollable environments
-      }
-    }
-
     const topClearance = Math.max(safeTopPxRef.current, minTopClearancePx);
     const maxAvailHeight = Math.max(240, vvHeight - topClearance);
 
@@ -127,12 +118,13 @@ export function useKeyboardSheet(
     );
 
     setMetrics((prev) => {
+      // Ignore tiny <= 4px subpixel/scrollbar oscillations when keyboard state is unchanged
+      const sameKeyboardState = prev.isKeyboardOpen === isKeyboardOpen;
       if (
-        prev.top === computedTop &&
-        prev.height === targetHeight &&
-        prev.maxHeight === maxAvailHeight &&
-        prev.isKeyboardOpen === isKeyboardOpen &&
-        prev.viewportHeight === vvHeight
+        sameKeyboardState &&
+        Math.abs(prev.top - computedTop) <= 4 &&
+        Math.abs(prev.height - targetHeight) <= 4 &&
+        Math.abs(prev.maxHeight - maxAvailHeight) <= 4
       ) {
         return prev;
       }
@@ -144,7 +136,7 @@ export function useKeyboardSheet(
         viewportHeight: vvHeight,
       };
     });
-  }, [fullHeightWhenKeyboardOpen, maxHeightPct, minTopClearancePx, open]);
+  }, [fullHeightWhenKeyboardOpen, maxHeightPct, minTopClearancePx]);
 
   const forceSync = useCallback(() => {
     syncGeometry();
@@ -185,7 +177,18 @@ export function useKeyboardSheet(
       }
     };
 
+    const resetPageScrollOnce = () => {
+      if (window.scrollY > 4 || window.scrollX > 4) {
+        try {
+          window.scrollTo(0, 0);
+        } catch {
+          // Ignore non-scrollable environments
+        }
+      }
+    };
+
     const handleFocusIn = () => {
+      resetPageScrollOnce();
       scheduleRafSync();
       // iOS Safari keyboard animation settles in 2 waves (~180ms & ~360ms)
       scheduleDelayedSync([180, 360]);
@@ -196,6 +199,7 @@ export function useKeyboardSheet(
       scheduleDelayedSync([180]);
     };
 
+    resetPageScrollOnce();
     syncGeometry();
     scheduleDelayedSync([120]);
 
@@ -217,18 +221,28 @@ export function useKeyboardSheet(
     };
   }, [minTopClearancePx, open, syncGeometry]);
 
-  const onAnimationEnd = useCallback(() => {
-    if (open) {
-      forceSync();
-    }
-  }, [forceSync, open]);
+  const onAnimationEnd = useCallback(
+    (event?: ReactAnimationEvent<HTMLElement>) => {
+      // STRICT: Ignore bubbled animationend events from child elements (mascot, loaders, dots)
+      if (event && event.target !== event.currentTarget) {
+        return;
+      }
+      if (open) {
+        forceSync();
+      }
+    },
+    [forceSync, open],
+  );
 
-  const sheetStyle: CSSProperties = {
-    top: `${metrics.top}px`,
-    height: `${metrics.height}px`,
-    maxHeight: `min(${metrics.maxHeight}px, calc(100dvh - max(env(safe-area-inset-top, 0px), ${minTopClearancePx}px)))`,
-    bottom: "auto",
-  };
+  const sheetStyle = useMemo<CSSProperties>(
+    () => ({
+      top: `${metrics.top}px`,
+      height: `${metrics.height}px`,
+      maxHeight: `min(${metrics.maxHeight}px, calc(100dvh - max(env(safe-area-inset-top, 0px), ${minTopClearancePx}px)))`,
+      bottom: "auto",
+    }),
+    [metrics.height, metrics.maxHeight, metrics.top, minTopClearancePx],
+  );
 
   return {
     sheetStyle,
