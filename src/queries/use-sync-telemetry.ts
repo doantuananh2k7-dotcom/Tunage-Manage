@@ -1,5 +1,5 @@
+import { useMemo } from "react";
 import { useLiveQuery } from "dexie-react-hooks";
-import Dexie from "dexie";
 import { APP_META_KEYS, db, getClockOffsetMs } from "@/db/tanage-db";
 import type { SyncOutboxItem } from "@/db/tanage-db";
 import { useDeviceSettingsStore } from "@/stores/device-settings-store";
@@ -56,54 +56,61 @@ export function useSyncTelemetry(): SyncTelemetrySnapshot {
 
   const liveVaultMeta = useLiveQuery(
     async () => {
-      const [
-        pendingCount,
-        inFlightCount,
-        failedCount,
-        quarantinedRows,
-        blockedRows,
-        cursorRow,
-        offsetRow,
-        deviceRow,
-      ] = await Promise.all([
-        db.syncOutbox
-          .where("[status+seq]")
-          .between(["pending", Dexie.minKey], ["pending", Dexie.maxKey])
-          .count(),
-        db.syncOutbox
-          .where("[status+seq]")
-          .between(["in_flight", Dexie.minKey], ["in_flight", Dexie.maxKey])
-          .count(),
-        db.syncOutbox
-          .where("[status+seq]")
-          .between(["failed", Dexie.minKey], ["failed", Dexie.maxKey])
-          .count(),
-        db.syncOutbox
-          .where("[status+seq]")
-          .between(["quarantined", Dexie.minKey], ["quarantined", Dexie.maxKey])
-          .toArray(),
-        db.syncOutbox
-          .where("[status+seq]")
-          .between(
-            ["blocked_by_quarantine", Dexie.minKey],
-            ["blocked_by_quarantine", Dexie.maxKey],
-          )
-          .toArray(),
-        db.appMeta.get(APP_META_KEYS.LAST_SERVER_CURSOR),
-        db.appMeta.get(APP_META_KEYS.CLOCK_OFFSET_MS),
-        db.appMeta.get(APP_META_KEYS.DEVICE_ID),
-      ]);
-
-      const quarantinedItems = [...quarantinedRows, ...blockedRows].sort(
-        (a, b) => (a.seq ?? 0) - (b.seq ?? 0),
+      const [allOutbox, metaRows] = await db.transaction(
+        "r",
+        [db.syncOutbox, db.appMeta],
+        async () =>
+          Promise.all([
+            db.syncOutbox.toArray(),
+            db.appMeta.bulkGet([
+              APP_META_KEYS.LAST_SERVER_CURSOR,
+              APP_META_KEYS.CLOCK_OFFSET_MS,
+              APP_META_KEYS.DEVICE_ID,
+            ]),
+          ]),
       );
+
+      let pendingCount = 0;
+      let inFlightCount = 0;
+      let failedCount = 0;
+      let quarantinedCount = 0;
+      let blockedCount = 0;
+      const quarantinedItems: SyncOutboxItem[] = [];
+
+      for (const item of allOutbox) {
+        switch (item.status) {
+          case "pending":
+            pendingCount += 1;
+            break;
+          case "in_flight":
+            inFlightCount += 1;
+            break;
+          case "failed":
+            failedCount += 1;
+            break;
+          case "quarantined":
+            quarantinedCount += 1;
+            quarantinedItems.push(item);
+            break;
+          case "blocked_by_quarantine":
+            blockedCount += 1;
+            quarantinedItems.push(item);
+            break;
+        }
+      }
+
+      if (quarantinedItems.length > 1) {
+        quarantinedItems.sort((a, b) => (a.seq ?? 0) - (b.seq ?? 0));
+      }
+
+      const [cursorRow, offsetRow, deviceRow] = metaRows;
 
       return {
         pendingCount,
         inFlightCount,
         failedCount,
-        quarantinedCount: quarantinedRows.length,
-        blockedCount: blockedRows.length,
+        quarantinedCount,
+        blockedCount,
         totalQueuedCount: pendingCount + inFlightCount + failedCount,
         quarantinedItems,
         localCursor:
@@ -133,74 +140,92 @@ export function useSyncTelemetry(): SyncTelemetrySnapshot {
     },
   );
 
-  const isSyncing = syncEngine.isSyncing || liveVaultMeta.inFlightCount > 0;
-  const effectiveServerCursor = Math.max(
-    syncEngine.serverCursor,
+  return useMemo<SyncTelemetrySnapshot>(() => {
+    const isSyncing = syncEngine.isSyncing || liveVaultMeta.inFlightCount > 0;
+    const effectiveServerCursor = Math.max(
+      syncEngine.serverCursor,
+      realtime.serverCursor,
+      liveVaultMeta.localCursor,
+    );
+
+    let badgeTone: SyncBadgeTone;
+    let badgeLabel: string;
+
+    if (liveVaultMeta.quarantinedCount > 0) {
+      badgeTone = "quarantined";
+      badgeLabel = `${liveVaultMeta.quarantinedCount} mục cách ly lỗi`;
+    } else if (!network.isEffectiveOnline) {
+      badgeTone = "offline_queued";
+      badgeLabel =
+        liveVaultMeta.totalQueuedCount > 0
+          ? `Ngoại tuyến • ${liveVaultMeta.totalQueuedCount} thay đổi chờ mạng`
+          : network.simulatedOffline
+            ? "Giả lập Offline"
+            : "Ngoại tuyến";
+    } else if (isSyncing) {
+      badgeTone = "syncing";
+      badgeLabel = "Đang đồng bộ ngầm";
+    } else if (liveVaultMeta.failedCount > 0) {
+      badgeTone = "error";
+      badgeLabel = `${liveVaultMeta.failedCount} mục chờ thử lại`;
+    } else if (liveVaultMeta.totalQueuedCount > 0) {
+      badgeTone = "syncing";
+      badgeLabel = `${liveVaultMeta.totalQueuedCount} thay đổi đang chờ`;
+    } else if (syncTransportMode === "loopback") {
+      badgeTone = "synced";
+      badgeLabel = "Đã lưu · Loopback";
+    } else if (realtime.status === "connected") {
+      badgeTone = "synced";
+      badgeLabel =
+        realtime.connectedDevices > 1
+          ? `SSE Live · ${realtime.connectedDevices} máy`
+          : "Đã đồng bộ · Live";
+    } else {
+      badgeTone = "synced";
+      badgeLabel = "Đã lưu & đồng bộ";
+    }
+
+    return {
+      pendingCount: liveVaultMeta.pendingCount,
+      inFlightCount: liveVaultMeta.inFlightCount,
+      failedCount: liveVaultMeta.failedCount,
+      quarantinedCount: liveVaultMeta.quarantinedCount,
+      blockedCount: liveVaultMeta.blockedCount,
+      totalQueuedCount: liveVaultMeta.totalQueuedCount,
+      quarantinedItems: liveVaultMeta.quarantinedItems,
+      isEffectiveOnline: network.isEffectiveOnline,
+      simulatedOffline: network.simulatedOffline,
+      browserOnline: network.browserOnline,
+      isSyncing,
+      syncTransportMode,
+      sseStatus: realtime.status,
+      connectedDevices: realtime.connectedDevices,
+      localCursor: liveVaultMeta.localCursor,
+      serverCursor: effectiveServerCursor,
+      clockOffsetMs: liveVaultMeta.clockOffsetMs,
+      deviceId: liveVaultMeta.deviceId ?? realtime.localDeviceId,
+      connGen: realtime.connGen,
+      lastSyncedAt: syncEngine.lastSyncedAt,
+      lastError: syncEngine.lastError,
+      nextRetryAt: syncEngine.nextRetryAt,
+      badgeTone,
+      badgeLabel,
+    };
+  }, [
+    liveVaultMeta,
+    network.browserOnline,
+    network.isEffectiveOnline,
+    network.simulatedOffline,
+    realtime.connectedDevices,
+    realtime.connGen,
+    realtime.localDeviceId,
     realtime.serverCursor,
-    liveVaultMeta.localCursor,
-  );
-
-  let badgeTone: SyncBadgeTone;
-  let badgeLabel: string;
-
-  if (liveVaultMeta.quarantinedCount > 0) {
-    badgeTone = "quarantined";
-    badgeLabel = `${liveVaultMeta.quarantinedCount} mục cách ly lỗi`;
-  } else if (!network.isEffectiveOnline) {
-    badgeTone = "offline_queued";
-    badgeLabel =
-      liveVaultMeta.totalQueuedCount > 0
-        ? `Ngoại tuyến • ${liveVaultMeta.totalQueuedCount} thay đổi chờ mạng`
-        : network.simulatedOffline
-          ? "Giả lập Offline"
-          : "Ngoại tuyến";
-  } else if (isSyncing) {
-    badgeTone = "syncing";
-    badgeLabel = "Đang đồng bộ ngầm";
-  } else if (liveVaultMeta.failedCount > 0) {
-    badgeTone = "error";
-    badgeLabel = `${liveVaultMeta.failedCount} mục chờ thử lại`;
-  } else if (liveVaultMeta.totalQueuedCount > 0) {
-    badgeTone = "syncing";
-    badgeLabel = `${liveVaultMeta.totalQueuedCount} thay đổi đang chờ`;
-  } else if (syncTransportMode === "loopback") {
-    badgeTone = "synced";
-    badgeLabel = "Đã lưu · Loopback";
-  } else if (realtime.status === "connected") {
-    badgeTone = "synced";
-    badgeLabel =
-      realtime.connectedDevices > 1
-        ? `SSE Live · ${realtime.connectedDevices} máy`
-        : "Đã đồng bộ · Live";
-  } else {
-    badgeTone = "synced";
-    badgeLabel = "Đã lưu & đồng bộ";
-  }
-
-  return {
-    pendingCount: liveVaultMeta.pendingCount,
-    inFlightCount: liveVaultMeta.inFlightCount,
-    failedCount: liveVaultMeta.failedCount,
-    quarantinedCount: liveVaultMeta.quarantinedCount,
-    blockedCount: liveVaultMeta.blockedCount,
-    totalQueuedCount: liveVaultMeta.totalQueuedCount,
-    quarantinedItems: liveVaultMeta.quarantinedItems,
-    isEffectiveOnline: network.isEffectiveOnline,
-    simulatedOffline: network.simulatedOffline,
-    browserOnline: network.browserOnline,
-    isSyncing,
+    realtime.status,
+    syncEngine.isSyncing,
+    syncEngine.lastError,
+    syncEngine.lastSyncedAt,
+    syncEngine.nextRetryAt,
+    syncEngine.serverCursor,
     syncTransportMode,
-    sseStatus: realtime.status,
-    connectedDevices: realtime.connectedDevices,
-    localCursor: liveVaultMeta.localCursor,
-    serverCursor: effectiveServerCursor,
-    clockOffsetMs: liveVaultMeta.clockOffsetMs,
-    deviceId: liveVaultMeta.deviceId ?? realtime.localDeviceId,
-    connGen: realtime.connGen,
-    lastSyncedAt: syncEngine.lastSyncedAt,
-    lastError: syncEngine.lastError,
-    nextRetryAt: syncEngine.nextRetryAt,
-    badgeTone,
-    badgeLabel,
-  };
+  ]);
 }

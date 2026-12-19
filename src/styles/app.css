@@ -34,7 +34,7 @@
   --tanage-canvas: #f3f8f5;
   --tanage-stage: #e4eee8;
   --tanage-surface-glass: rgba(255, 255, 255, 0.88);
-  --tanage-surface-chrome: rgba(243, 248, 245, 0.9);
+  --tanage-surface-chrome: rgba(243, 248, 245, 0.94);
   --tanage-surface-solid: #ffffff;
   --tanage-surface-subtle: rgba(22, 74, 56, 0.06);
   --tanage-border-glass: rgba(22, 74, 56, 0.11);
@@ -67,7 +67,7 @@
   --tanage-canvas: #0a1310;
   --tanage-stage: #050a08;
   --tanage-surface-glass: rgba(17, 32, 27, 0.88);
-  --tanage-surface-chrome: rgba(10, 19, 16, 0.9);
+  --tanage-surface-chrome: rgba(10, 19, 16, 0.94);
   --tanage-surface-solid: #11201b;
   --tanage-surface-subtle: rgba(198, 244, 50, 0.07);
   --tanage-border-glass: rgba(198, 244, 50, 0.14);
@@ -154,14 +154,12 @@
 }
 
 #tanage-app-canvas {
-  transition:
-    transform 280ms cubic-bezier(0.32, 0.72, 0, 1),
-    border-radius 280ms cubic-bezier(0.32, 0.72, 0, 1);
+  transition: transform 200ms cubic-bezier(0.32, 0.72, 0, 1);
   transform-origin: center top;
-  will-change: transform;
 }
 
 #tanage-shell-root[data-overlay-open="true"] #tanage-app-canvas {
+  will-change: transform;
   transform: scale(0.97);
   border-radius: 20px;
 }
@@ -186,13 +184,15 @@
 
 .tanage-glass-chrome {
   background-color: var(--tanage-surface-chrome);
-  backdrop-filter: blur(12px);
-  -webkit-backdrop-filter: blur(12px);
+  backdrop-filter: blur(8px);
+  -webkit-backdrop-filter: blur(8px);
+  contain: layout style;
 }
 
 .tanage-glass-card {
   background-color: var(--tanage-surface-glass);
   border: 1px solid var(--tanage-border-glass);
+  contain: layout style;
 }
 
 /* Dynamic GPU Blur Budgeting: drop backdrop-filter on chrome behind overlays or in GPU Saver mode */
@@ -277,7 +277,7 @@
 .tanage-drawer-backdrop {
   background-color: rgba(3, 8, 6, 0.62);
   opacity: calc(1 - var(--drawer-swipe-progress, 0));
-  transition: opacity 280ms cubic-bezier(0.32, 0.72, 0, 1);
+  transition: opacity 180ms cubic-bezier(0.32, 0.72, 0, 1);
 }
 
 .tanage-drawer-backdrop[data-starting-style],
@@ -302,7 +302,7 @@
       var(--drawer-snap-point-offset, 0px) + var(--drawer-swipe-movement-y, 0px)
     )
   );
-  transition: transform calc(380ms * var(--drawer-swipe-strength, 1))
+  transition: transform calc(240ms * var(--drawer-swipe-strength, 1))
     cubic-bezier(0.32, 0.72, 0, 1);
   max-height: min(
     88dvh,
@@ -348,41 +348,9 @@
   z-index: 95 !important;
 }
 
-/* ============================================================================
- * View Transitions API & Emerald Shimmer Skeleton
- * ========================================================================== */
+/* Tab container surface (no blocking view-transition snapshot overhead) */
 .tanage-tab-transition-surface {
-  view-transition-name: tanage-tab-view;
-}
-
-@keyframes tanage-vt-out {
-  from {
-    opacity: 1;
-    transform: translateY(0);
-  }
-  to {
-    opacity: 0;
-    transform: translateY(-4px);
-  }
-}
-
-@keyframes tanage-vt-in {
-  from {
-    opacity: 0;
-    transform: translateY(6px);
-  }
-  to {
-    opacity: 1;
-    transform: translateY(0);
-  }
-}
-
-::view-transition-old(tanage-tab-view) {
-  animation: 120ms cubic-bezier(0.22, 1, 0.36, 1) both tanage-vt-out;
-}
-
-::view-transition-new(tanage-tab-view) {
-  animation: 180ms cubic-bezier(0.22, 1, 0.36, 1) both tanage-vt-in;
+  contain: layout style;
 }
 
 @keyframes tanage-shimmer {
@@ -392,15 +360,6 @@
   100% {
     background-position: 200% 0;
   }
-}
-
-.tanage-no-scrollbar {
-  -ms-overflow-style: none;
-  scrollbar-width: none;
-}
-
-.tanage-no-scrollbar::-webkit-scrollbar {
-  display: none;
 }
 
 .tanage-skeleton-shimmer {
@@ -415,8 +374,6 @@
 }
 
 @media (prefers-reduced-motion: reduce) {
-  ::view-transition-old(tanage-tab-view),
-  ::view-transition-new(tanage-tab-view),
   .tanage-skeleton-shimmer,
   #tanage-app-canvas,
   .tanage-drawer-popup,

@@ -180,6 +180,49 @@ export default defineConfig({
     https: customHttpsOptions,
     proxy: apiProxyConfig,
   },
+  build: {
+    rollupOptions: {
+      output: {
+        manualChunks(id) {
+          const normalized = id.replace(/\\/g, "/");
+          if (!normalized.includes("/node_modules/")) return undefined;
+          if (
+            normalized.includes("/node_modules/react/") ||
+            normalized.includes("/node_modules/react-dom/") ||
+            normalized.includes("/node_modules/scheduler/")
+          ) {
+            return "vendor-react";
+          }
+          if (
+            normalized.includes("/node_modules/motion/") ||
+            normalized.includes("/node_modules/framer-motion/") ||
+            normalized.includes("/node_modules/@number-flow/")
+          ) {
+            return "vendor-motion";
+          }
+          if (normalized.includes("/node_modules/@base-ui/")) {
+            return "vendor-base-ui";
+          }
+          if (
+            normalized.includes("/node_modules/dexie") ||
+            normalized.includes("/node_modules/@tanstack/") ||
+            normalized.includes("/node_modules/zustand/")
+          ) {
+            return "vendor-data";
+          }
+          if (
+            normalized.includes("/node_modules/zod/") ||
+            normalized.includes("/node_modules/better-auth/") ||
+            normalized.includes("/node_modules/@better-auth/") ||
+            normalized.includes("/node_modules/hono/")
+          ) {
+            return "vendor-sync";
+          }
+          return undefined;
+        },
+      },
+    },
+  },
   define: {
     __TANAGE_BUILD_ID__: JSON.stringify(buildId),
     __TANAGE_BUILD_SHA__: JSON.stringify(buildSha),

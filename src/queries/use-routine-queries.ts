@@ -35,17 +35,19 @@ export function useRoutineOverviewQuery(dateKey: string) {
   });
 }
 
-export function useAllTimeBlocksQuery() {
+export function useAllTimeBlocksQuery(enabled = true) {
   return useQuery({
     queryKey: tanageKeys.routine.allTimeBlocks(),
     queryFn: () => routineRepo.readAllTimeBlocks(),
+    enabled,
   });
 }
 
-export function useAllExpensesQuery() {
+export function useAllExpensesQuery(enabled = true) {
   return useQuery({
     queryKey: tanageKeys.routine.allExpenses(),
     queryFn: () => routineRepo.readAllExpenses(),
+    enabled,
   });
 }
 

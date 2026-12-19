@@ -1,5 +1,3 @@
-import { flushSync } from "react-dom";
-
 export type TabId = "routine" | "schedule" | "academics" | "tutoring";
 
 export interface TabDefinition {
@@ -83,28 +81,14 @@ export function safeStartViewTransition({
     scrollTopMap[fromTab] = scrollContainer.scrollTop;
   }
 
-  const restoreTargetScroll = () => {
-    if (scrollContainer) {
-      scrollContainer.scrollTop = scrollTopMap[toTab] ?? 0;
-    }
-  };
+  commitTabChange();
 
-  const prefersReducedMotion =
-    typeof window.matchMedia === "function" &&
-    window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-
-  if (
-    !prefersReducedMotion &&
-    typeof document.startViewTransition === "function"
-  ) {
-    const transition = document.startViewTransition(() => {
-      flushSync(commitTabChange);
-      restoreTargetScroll();
+  if (scrollContainer) {
+    const nextScrollTop = scrollTopMap[toTab] ?? 0;
+    window.requestAnimationFrame(() => {
+      if (scrollContainer.isConnected) {
+        scrollContainer.scrollTop = nextScrollTop;
+      }
     });
-    transition.finished.catch(() => {});
-    return;
   }
-
-  flushSync(commitTabChange);
-  restoreTargetScroll();
 }

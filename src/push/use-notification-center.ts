@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { toast } from "sonner";
 import {
   diffDaysFromTodayVN,
@@ -317,16 +317,33 @@ export interface NotificationCenterViewModel {
  * - 2-Tab Notification Center drawer (`PushNotificationDrawer`)
  * - Home Screen Smart Reminder Banner (`RoutineView`)
  */
-export function useNotificationCenter(): NotificationCenterViewModel {
-  const [minuteTick, setMinuteTick] = useState(() => Math.floor(Date.now() / 30_000));
+const EMPTY_NOTIFICATION_COMPUTED = {
+  items: [] as readonly NotificationCenterItem[],
+  urgentItems: [] as readonly NotificationCenterItem[],
+  todayItems: [] as readonly NotificationCenterItem[],
+  activityItems: [] as readonly NotificationCenterItem[],
+  urgentBannerItems: [] as readonly NotificationCenterItem[],
+  unreadCount: 0,
+  dismissedCount: 0,
+};
+
+export function useNotificationCenter(
+  enabled = true,
+): NotificationCenterViewModel {
+  const [minuteTick, setMinuteTick] = useState(() =>
+    Math.floor(Date.now() / 60_000),
+  );
 
   useEffect(() => {
+    if (!enabled) return undefined;
     const id = window.setInterval(() => {
-      setMinuteTick(Math.floor(Date.now() / 30_000));
-    }, 30_000);
+      if (document.visibilityState === "visible") {
+        setMinuteTick(Math.floor(Date.now() / 60_000));
+      }
+    }, 60_000);
     const onVisibility = () => {
       if (document.visibilityState === "visible") {
-        setMinuteTick(Math.floor(Date.now() / 30_000));
+        setMinuteTick(Math.floor(Date.now() / 60_000));
       }
     };
     document.addEventListener("visibilitychange", onVisibility);
@@ -334,7 +351,7 @@ export function useNotificationCenter(): NotificationCenterViewModel {
       window.clearInterval(id);
       document.removeEventListener("visibilitychange", onVisibility);
     };
-  }, []);
+  }, [enabled]);
 
   const today = getTodayDateKeyVN();
   const todayDow = getDayOfWeekFromDateKey(today);
@@ -355,7 +372,8 @@ export function useNotificationCenter(): NotificationCenterViewModel {
   const clearHistory = useNotificationCenterStore((s) => s.clearHistory);
 
   const computed = useMemo(() => {
-    // Touch minuteTick so memo refreshes every 30s cleanly
+    if (!enabled) return EMPTY_NOTIFICATION_COMPUTED;
+    // Touch minuteTick so memo refreshes every 60s cleanly
     const nowMs = minuteTick > 0 ? Date.now() : Date.now();
     const nowMin = getCurrentTimeMinutesVN(new Date(nowMs));
     const allRaw: NotificationCenterItem[] = [];
@@ -621,6 +639,7 @@ export function useNotificationCenter(): NotificationCenterViewModel {
     academicsQuery.data?.courses,
     academicsQuery.data?.deadlines,
     dismissedIds,
+    enabled,
     historyLog,
     minuteTick,
     readIds,
@@ -631,22 +650,33 @@ export function useNotificationCenter(): NotificationCenterViewModel {
     tutoringQuery.data?.tutoringSessions,
   ]);
 
-  const markAllRead = () => {
+  const markAllRead = useCallback(() => {
     const unreadIds = computed.items
       .filter((item) => !item.isRead)
       .map((item) => item.id);
     markManyRead(unreadIds);
-  };
+  }, [computed.items, markManyRead]);
 
-  return {
-    ...computed,
-    hasHistory: historyLog.length > 0,
-    markRead,
-    markAllRead,
-    dismissItem: dismissNotification,
-    restoreDismissed,
-    clearHistory,
-  };
+  return useMemo(
+    () => ({
+      ...computed,
+      hasHistory: historyLog.length > 0,
+      markRead,
+      markAllRead,
+      dismissItem: dismissNotification,
+      restoreDismissed,
+      clearHistory,
+    }),
+    [
+      clearHistory,
+      computed,
+      dismissNotification,
+      historyLog.length,
+      markAllRead,
+      markRead,
+      restoreDismissed,
+    ],
+  );
 }
 
 /**

@@ -106,7 +106,7 @@ export function MobileBottomSheet({
             {/* Drag Handle + Optional Header (compacts automatically when keyboard is open) */}
             <div
               className={cn(
-                "tanage-chrome shrink-0 border-b border-border-glass/80 px-4 transition-all",
+                "tanage-chrome shrink-0 border-b border-border-glass/80 px-4 transition-[padding] duration-150",
                 isKeyboardOpen ? "py-2" : "pt-2.5 pb-3",
               )}
             >

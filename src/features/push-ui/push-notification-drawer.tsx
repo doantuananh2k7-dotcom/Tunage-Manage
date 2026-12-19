@@ -183,7 +183,7 @@ export function PushNotificationDrawer({
     dismissItem,
     restoreDismissed,
     clearHistory,
-  } = useNotificationCenter();
+  } = useNotificationCenter(open);
 
   useEffect(() => {
     if (open) {

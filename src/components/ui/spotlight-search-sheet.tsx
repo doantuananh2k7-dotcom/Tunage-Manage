@@ -1,6 +1,8 @@
 import {
   forwardRef,
+  memo,
   useCallback,
+  useDeferredValue,
   useEffect,
   useId,
   useImperativeHandle,
@@ -115,23 +117,51 @@ export function usePullToSearch(
   const { lockRef, acquireLock, releaseLock, notifyGestureActivity } =
     useGestureLock();
 
-  const [pullDistance, setPullDistance] = useState(0);
+  const [isPulling, setIsPulling] = useState(false);
+  const [isPullReady, setIsPullReady] = useState(false);
+  const pullIndicatorRef = useRef<HTMLDivElement | null>(null);
   const canPullRef = useRef(false);
   const startPointRef = useRef<{ x: number; y: number }>({ x: 0, y: 0 });
   const pullDistanceRef = useRef(0);
   const thresholdCrossedRef = useRef(false);
   const ownsLockRef = useRef(false);
+  const rafIdRef = useRef<number | null>(null);
+
+  const applyIndicatorHeight = useCallback((px: number) => {
+    const clamped = Math.min(52, Math.max(0, px));
+    if (rafIdRef.current !== null) {
+      window.cancelAnimationFrame(rafIdRef.current);
+    }
+    rafIdRef.current = window.requestAnimationFrame(() => {
+      rafIdRef.current = null;
+      const el = pullIndicatorRef.current;
+      if (el) {
+        el.style.height = `${clamped}px`;
+      }
+    });
+  }, []);
+
+  useEffect(() => {
+    return () => {
+      if (rafIdRef.current !== null) {
+        window.cancelAnimationFrame(rafIdRef.current);
+        rafIdRef.current = null;
+      }
+    };
+  }, []);
 
   const resetPull = useCallback(() => {
     canPullRef.current = false;
     pullDistanceRef.current = 0;
     thresholdCrossedRef.current = false;
-    setPullDistance(0);
+    applyIndicatorHeight(0);
+    setIsPulling(false);
+    setIsPullReady(false);
     if (ownsLockRef.current) {
       ownsLockRef.current = false;
       releaseLock("pull-search");
     }
-  }, [releaseLock]);
+  }, [applyIndicatorHeight, releaseLock]);
 
   const onTouchStart = useCallback(
     (event: ReactTouchEvent<HTMLElement>) => {
@@ -171,7 +201,9 @@ export function usePullToSearch(
       if (dy <= 0) {
         if (pullDistanceRef.current > 0) {
           pullDistanceRef.current = 0;
-          setPullDistance(0);
+          applyIndicatorHeight(0);
+          setIsPulling(false);
+          setIsPullReady(false);
         }
         return;
       }
@@ -190,17 +222,24 @@ export function usePullToSearch(
 
       notifyGestureActivity();
       const damped = Math.min(PULL_MAX_PX, Math.round(dy * 0.56));
+      const wasPulling = pullDistanceRef.current > 0;
       pullDistanceRef.current = damped;
-      setPullDistance(damped);
+      applyIndicatorHeight(damped);
+
+      if (!wasPulling && damped > 0) {
+        setIsPulling(true);
+      }
 
       if (damped >= PULL_TRIGGER_PX && !thresholdCrossedRef.current) {
         thresholdCrossedRef.current = true;
+        setIsPullReady(true);
         haptics.threshold();
       } else if (damped < PULL_TRIGGER_PX && thresholdCrossedRef.current) {
         thresholdCrossedRef.current = false;
+        setIsPullReady(false);
       }
     },
-    [acquireLock, notifyGestureActivity, resetPull, scrollRef],
+    [acquireLock, applyIndicatorHeight, notifyGestureActivity, resetPull, scrollRef],
   );
 
   const onTouchEnd = useCallback(() => {
@@ -216,15 +255,22 @@ export function usePullToSearch(
     resetPull();
   }, [resetPull]);
 
-  return {
-    pullDistance,
-    isPullReady: pullDistance >= PULL_TRIGGER_PX,
-    pullHandlers: {
+  const pullHandlers = useMemo(
+    () => ({
       onTouchStart,
       onTouchMove,
       onTouchEnd,
       onTouchCancel,
-    },
+    }),
+    [onTouchCancel, onTouchEnd, onTouchMove, onTouchStart],
+  );
+
+  return {
+    pullDistance: isPullReady ? PULL_TRIGGER_PX : isPulling ? 1 : 0,
+    isPulling,
+    isPullReady,
+    pullIndicatorRef,
+    pullHandlers,
   };
 }
 
@@ -235,100 +281,41 @@ function normalizeVietnameseSearch(text: string): string {
     .replace(/[\u0300-\u036f]/g, "");
 }
 
-export const SpotlightSearchSheet = forwardRef<
-  SpotlightSearchSheetHandle,
-  SpotlightSearchSheetProps
->(function SpotlightSearchSheet({ open, onOpenChange, onNavigateResult }, ref) {
-  const overlayId = useId();
-  const { registerOverlay, unregisterOverlay } = useShellPortal();
+function renderSpotlightTabIcon(tab: TabId) {
+  switch (tab) {
+    case "routine":
+      return <CalendarClock className="h-4 w-4" aria-hidden="true" />;
+    case "schedule":
+      return <CalendarDays className="h-4 w-4" aria-hidden="true" />;
+    case "academics":
+      return <BookOpen className="h-4 w-4" aria-hidden="true" />;
+    case "tutoring":
+      return <GraduationCap className="h-4 w-4" aria-hidden="true" />;
+  }
+}
 
-  const timeBlocksQuery = useAllTimeBlocksQuery();
-  const expensesQuery = useAllExpensesQuery();
+interface SpotlightSearchResultsProps {
+  readonly query: string;
+  readonly activeFilter: SpotlightFilterChip;
+  readonly onResetFilter: () => void;
+  readonly onSelectResult: (result: SpotlightSearchResult) => void;
+}
+
+/**
+ * Mounted strictly while Spotlight is open so closed Spotlight never subscribes
+ * to all-table IndexedDB queries or recomputes Vietnamese search indexes.
+ */
+const SpotlightSearchResults = memo(function SpotlightSearchResults({
+  query,
+  activeFilter,
+  onResetFilter,
+  onSelectResult,
+}: SpotlightSearchResultsProps) {
+  const deferredQuery = useDeferredValue(query);
+  const timeBlocksQuery = useAllTimeBlocksQuery(true);
+  const expensesQuery = useAllExpensesQuery(true);
   const academicsQuery = useAcademicsOverviewQuery();
   const tutoringQuery = useTutoringOverviewQuery();
-
-  const query = useUIShellStore((s) => s.spotlightQuery);
-  const setQuery = useUIShellStore((s) => s.setSpotlightQuery);
-  const rawChip = useUIShellStore((s) => s.spotlightChip);
-  const setChip = useUIShellStore((s) => s.setSpotlightChip);
-  const activeFilter: SpotlightFilterChip =
-    rawChip === "today" ||
-    rawChip === "absence_risk" ||
-    rawChip === "unpaid_tuition"
-      ? rawChip
-      : "all";
-
-  const inputRef = useRef<HTMLInputElement | null>(null);
-
-  const closeSpotlight = useCallback(() => {
-    const input = inputRef.current;
-    if (input) {
-      input.blur();
-      input.readOnly = true;
-      input.tabIndex = -1;
-      input.setAttribute("aria-hidden", "true");
-    }
-    onOpenChange(false);
-  }, [onOpenChange]);
-
-  const openWithSyncFocus = useCallback(() => {
-    const input = inputRef.current;
-    if (input) {
-      input.readOnly = false;
-      input.tabIndex = 0;
-      input.setAttribute("aria-hidden", "false");
-      input.focus({ preventScroll: true });
-    }
-    onOpenChange(true);
-  }, [onOpenChange]);
-
-  useImperativeHandle(
-    ref,
-    () => ({
-      openWithSyncFocus,
-      close: closeSpotlight,
-    }),
-    [openWithSyncFocus, closeSpotlight],
-  );
-
-  useOverlayBackBridge(open, closeSpotlight);
-
-  // Support Escape key cleanly
-  useEffect(() => {
-    if (!open) return undefined;
-    const handleKeyDown = (event: KeyboardEvent) => {
-      if (event.key === "Escape") {
-        event.preventDefault();
-        closeSpotlight();
-      }
-    };
-    window.addEventListener("keydown", handleKeyDown);
-    return () => window.removeEventListener("keydown", handleKeyDown);
-  }, [closeSpotlight, open]);
-
-  useEffect(() => {
-    if (open) {
-      registerOverlay(overlayId);
-      const input = inputRef.current;
-      if (input) {
-        input.readOnly = false;
-        input.tabIndex = 0;
-        input.setAttribute("aria-hidden", "false");
-      }
-      return () => {
-        unregisterOverlay(overlayId);
-      };
-    }
-
-    unregisterOverlay(overlayId);
-    const input = inputRef.current;
-    if (input) {
-      input.readOnly = true;
-      input.tabIndex = -1;
-      input.setAttribute("aria-hidden", "true");
-    }
-    return undefined;
-  }, [open, overlayId, registerOverlay, unregisterOverlay]);
 
   const { clock } = useVietnamClock();
   const today = clock.isoDateKey;
@@ -345,11 +332,11 @@ export const SpotlightSearchSheet = forwardRef<
 
   useEffect(() => {
     setExpandedGroups({});
-  }, [activeFilter, open, query]);
+  }, [activeFilter, deferredQuery]);
 
   const resultGroups = useMemo<readonly SpotlightResultGroup[]>(() => {
     const todayDow = getDayOfWeekFromDateKey(today);
-    const normQuery = normalizeVietnameseSearch(query.trim());
+    const normQuery = normalizeVietnameseSearch(deferredQuery.trim());
     const matches = (haystack: string): boolean => {
       if (!normQuery) return true;
       return normalizeVietnameseSearch(haystack).includes(normQuery);
@@ -609,8 +596,8 @@ export const SpotlightSearchSheet = forwardRef<
     activeFilter,
     courses,
     deadlines,
+    deferredQuery,
     expenses,
-    query,
     timeBlocks,
     today,
     tutoringClasses,
@@ -622,32 +609,248 @@ export const SpotlightSearchSheet = forwardRef<
     [resultGroups],
   );
 
-  const renderTabIcon = (tab: TabId) => {
-    switch (tab) {
-      case "routine":
-        return <CalendarClock className="h-4 w-4" aria-hidden="true" />;
-      case "schedule":
-        return <CalendarDays className="h-4 w-4" aria-hidden="true" />;
-      case "academics":
-        return <BookOpen className="h-4 w-4" aria-hidden="true" />;
-      case "tutoring":
-        return <GraduationCap className="h-4 w-4" aria-hidden="true" />;
+  return (
+    <div
+      data-tanage-scroll="true"
+      className="tanage-scroll-region min-h-0 flex-1 space-y-4 overflow-y-auto px-4 py-3 pb-8"
+    >
+      <div className="flex items-center justify-between px-1">
+        <span className="text-[12px] font-semibold text-text-muted">
+          {activeFilter === "all" && !deferredQuery.trim()
+            ? "Tổng quan nhanh tuần này"
+            : `${totalResultCount} kết quả`}
+        </span>
+        {activeFilter !== "all" && (
+          <button
+            type="button"
+            onClick={onResetFilter}
+            className="text-[12px] font-semibold text-primary dark:text-accent-lime"
+          >
+            Xem tất cả
+          </button>
+        )}
+      </div>
+
+      {resultGroups.length === 0 ? (
+        <div className="tanage-glass-card rounded-3xl px-4 py-8 text-center">
+          <p className="text-[14px] font-semibold text-text-main">
+            Chưa có kết quả phù hợp
+          </p>
+          <p className="mt-1 text-[13px] text-text-muted">
+            Thử nhập tên môn học, học viên, lịch trình hoặc khoản chi tiêu.
+          </p>
+        </div>
+      ) : (
+        resultGroups.map((group) => {
+          const isExpanded = Boolean(expandedGroups[group.id]);
+          const hasMore = group.items.length > group.defaultLimit;
+          const visibleItems = isExpanded
+            ? group.items
+            : group.items.slice(0, group.defaultLimit);
+          const hiddenCount = group.items.length - visibleItems.length;
+
+          return (
+            <section key={group.id} className="space-y-2">
+              <div className="flex items-center justify-between gap-2 px-1">
+                <h3 className="text-[11px] font-bold tracking-wide text-text-muted uppercase">
+                  {group.label} ({group.items.length})
+                </h3>
+                {hasMore && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      haptics.tick();
+                      setExpandedGroups((prev) => ({
+                        ...prev,
+                        [group.id]: !prev[group.id],
+                      }));
+                    }}
+                    className="text-[11px] font-bold text-primary dark:text-accent-lime"
+                  >
+                    {isExpanded ? "Thu gọn" : `Xem thêm (${hiddenCount})`}
+                  </button>
+                )}
+              </div>
+
+              <div className="space-y-2">
+                {visibleItems.map((item) => (
+                  <button
+                    key={item.id}
+                    type="button"
+                    onClick={() => {
+                      haptics.tick();
+                      onSelectResult(item);
+                    }}
+                    className="tanage-glass-card tanage-chrome flex w-full items-start gap-3 rounded-2xl p-3 text-left transition-transform active:scale-[0.98]"
+                  >
+                    <div className="mt-0.5 flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-surface-subtle text-primary dark:text-accent-lime">
+                      {renderSpotlightTabIcon(item.tab)}
+                    </div>
+                    <div className="min-w-0 flex-1">
+                      <p className="line-clamp-2 text-[14px] leading-snug font-bold text-text-main">
+                        {item.title}
+                      </p>
+                      <p className="mt-0.5 text-[12px] leading-snug text-text-muted">
+                        {item.subtitle}
+                      </p>
+                    </div>
+                    <span
+                      className={cn(
+                        "shrink-0 rounded-full px-2.5 py-0.5 text-[11px] font-bold",
+                        item.badgeTone === "lime" &&
+                          "bg-accent-lime/20 text-primary dark:text-accent-lime",
+                        item.badgeTone === "gold" &&
+                          "bg-highlight-gold/15 text-highlight-gold",
+                        item.badgeTone === "coral" &&
+                          "bg-alert-coral/15 text-alert-coral",
+                        item.badgeTone === "muted" &&
+                          "bg-surface-subtle text-text-muted",
+                      )}
+                    >
+                      {item.badge}
+                    </span>
+                  </button>
+                ))}
+              </div>
+
+              {hasMore && !isExpanded && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    haptics.tick();
+                    setExpandedGroups((prev) => ({
+                      ...prev,
+                      [group.id]: true,
+                    }));
+                  }}
+                  className="tanage-chrome flex min-h-[36px] w-full items-center justify-center rounded-xl border border-border-glass bg-surface-subtle/60 text-[12px] font-semibold text-primary dark:text-accent-lime"
+                >
+                  Xem thêm {hiddenCount} mục trong {group.label}
+                </button>
+              )}
+            </section>
+          );
+        })
+      )}
+    </div>
+  );
+});
+
+export const SpotlightSearchSheet = forwardRef<
+  SpotlightSearchSheetHandle,
+  SpotlightSearchSheetProps
+>(function SpotlightSearchSheet({ open, onOpenChange, onNavigateResult }, ref) {
+  const overlayId = useId();
+  const { registerOverlay, unregisterOverlay } = useShellPortal();
+
+  const query = useUIShellStore((s) => s.spotlightQuery);
+  const setQuery = useUIShellStore((s) => s.setSpotlightQuery);
+  const rawChip = useUIShellStore((s) => s.spotlightChip);
+  const setChip = useUIShellStore((s) => s.setSpotlightChip);
+  const activeFilter: SpotlightFilterChip =
+    rawChip === "today" ||
+    rawChip === "absence_risk" ||
+    rawChip === "unpaid_tuition"
+      ? rawChip
+      : "all";
+
+  const inputRef = useRef<HTMLInputElement | null>(null);
+
+  const closeSpotlight = useCallback(() => {
+    const input = inputRef.current;
+    if (input) {
+      input.blur();
+      input.readOnly = true;
+      input.tabIndex = -1;
+      input.setAttribute("aria-hidden", "true");
     }
-  };
+    onOpenChange(false);
+  }, [onOpenChange]);
+
+  const openWithSyncFocus = useCallback(() => {
+    const input = inputRef.current;
+    if (input) {
+      input.readOnly = false;
+      input.tabIndex = 0;
+      input.setAttribute("aria-hidden", "false");
+      input.focus({ preventScroll: true });
+    }
+    onOpenChange(true);
+  }, [onOpenChange]);
+
+  useImperativeHandle(
+    ref,
+    () => ({
+      openWithSyncFocus,
+      close: closeSpotlight,
+    }),
+    [openWithSyncFocus, closeSpotlight],
+  );
+
+  useOverlayBackBridge(open, closeSpotlight);
+
+  // Support Escape key cleanly
+  useEffect(() => {
+    if (!open) return undefined;
+    const handleKeyDown = (event: KeyboardEvent) => {
+      if (event.key === "Escape") {
+        event.preventDefault();
+        closeSpotlight();
+      }
+    };
+    window.addEventListener("keydown", handleKeyDown);
+    return () => window.removeEventListener("keydown", handleKeyDown);
+  }, [closeSpotlight, open]);
+
+  useEffect(() => {
+    if (open) {
+      registerOverlay(overlayId);
+      const input = inputRef.current;
+      if (input) {
+        input.readOnly = false;
+        input.tabIndex = 0;
+        input.setAttribute("aria-hidden", "false");
+      }
+      return () => {
+        unregisterOverlay(overlayId);
+      };
+    }
+
+    unregisterOverlay(overlayId);
+    const input = inputRef.current;
+    if (input) {
+      input.readOnly = true;
+      input.tabIndex = -1;
+      input.setAttribute("aria-hidden", "true");
+    }
+    return undefined;
+  }, [open, overlayId, registerOverlay, unregisterOverlay]);
+
+  const handleResetFilter = useCallback(() => {
+    setChip("all");
+  }, [setChip]);
+
+  const handleSelectResult = useCallback(
+    (item: SpotlightSearchResult) => {
+      closeSpotlight();
+      onNavigateResult(item);
+    },
+    [closeSpotlight, onNavigateResult],
+  );
 
   return (
-      <div
-        role="dialog"
-        aria-modal={open ? "true" : undefined}
-        aria-label="Tìm kiếm nhanh"
-        aria-hidden={!open}
-        className={cn(
-          "tanage-fullscreen-overlay absolute z-70 flex flex-col bg-canvas/98 transition-all duration-200",
-          open
-            ? "pointer-events-auto translate-y-0 opacity-100"
-            : "pointer-events-none -translate-y-4 opacity-0",
-        )}
-      >
+    <div
+      role="dialog"
+      aria-modal={open ? "true" : undefined}
+      aria-label="Tìm kiếm nhanh"
+      aria-hidden={!open}
+      className={cn(
+        "tanage-fullscreen-overlay absolute z-70 flex flex-col bg-canvas/98 transition-[transform,opacity] duration-150 ease-out",
+        open
+          ? "pointer-events-auto translate-y-0 opacity-100"
+          : "pointer-events-none -translate-y-4 opacity-0",
+      )}
+    >
       <div className="tanage-safe-top border-b border-border-glass bg-surface-solid px-4 pt-3 pb-3">
         <div className="flex items-center gap-2">
           <div className="flex min-h-[46px] flex-1 items-center gap-2 rounded-2xl border border-border-glass bg-canvas px-3 focus-within:border-accent-lime">
@@ -728,134 +931,14 @@ export const SpotlightSearchSheet = forwardRef<
         </div>
       </div>
 
-      <div
-        data-tanage-scroll="true"
-        className="tanage-scroll-region min-h-0 flex-1 space-y-4 overflow-y-auto px-4 py-3 pb-8"
-      >
-        <div className="flex items-center justify-between px-1">
-          <span className="text-[12px] font-semibold text-text-muted">
-            {activeFilter === "all" && !query.trim()
-              ? "Tổng quan nhanh tuần này"
-              : `${totalResultCount} kết quả`}
-          </span>
-          {activeFilter !== "all" && (
-            <button
-              type="button"
-              tabIndex={open ? 0 : -1}
-              onClick={() => setChip("all")}
-              className="text-[12px] font-semibold text-primary dark:text-accent-lime"
-            >
-              Xem tất cả
-            </button>
-          )}
-        </div>
-
-        {resultGroups.length === 0 ? (
-          <div className="tanage-glass-card rounded-3xl px-4 py-8 text-center">
-            <p className="text-[14px] font-semibold text-text-main">
-              Chưa có kết quả phù hợp
-            </p>
-            <p className="mt-1 text-[13px] text-text-muted">
-              Thử nhập tên môn học, học viên, lịch trình hoặc khoản chi tiêu.
-            </p>
-          </div>
-        ) : (
-          resultGroups.map((group) => {
-            const isExpanded = Boolean(expandedGroups[group.id]);
-            const hasMore = group.items.length > group.defaultLimit;
-            const visibleItems = isExpanded
-              ? group.items
-              : group.items.slice(0, group.defaultLimit);
-            const hiddenCount = group.items.length - visibleItems.length;
-
-            return (
-              <section key={group.id} className="space-y-2">
-                <div className="flex items-center justify-between gap-2 px-1">
-                  <h3 className="text-[11px] font-bold tracking-wide text-text-muted uppercase">
-                    {group.label} ({group.items.length})
-                  </h3>
-                  {hasMore && (
-                    <button
-                      type="button"
-                      tabIndex={open ? 0 : -1}
-                      onClick={() => {
-                        haptics.tick();
-                        setExpandedGroups((prev) => ({
-                          ...prev,
-                          [group.id]: !prev[group.id],
-                        }));
-                      }}
-                      className="text-[11px] font-bold text-primary dark:text-accent-lime"
-                    >
-                      {isExpanded ? "Thu gọn" : `Xem thêm (${hiddenCount})`}
-                    </button>
-                  )}
-                </div>
-
-                <div className="space-y-2">
-                  {visibleItems.map((item) => (
-                    <button
-                      key={item.id}
-                      type="button"
-                      tabIndex={open ? 0 : -1}
-                      onClick={() => {
-                        haptics.tick();
-                        closeSpotlight();
-                        onNavigateResult(item);
-                      }}
-                      className="tanage-glass-card tanage-chrome flex w-full items-start gap-3 rounded-2xl p-3 text-left transition-transform active:scale-[0.98]"
-                    >
-                      <div className="mt-0.5 flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-surface-subtle text-primary dark:text-accent-lime">
-                        {renderTabIcon(item.tab)}
-                      </div>
-                      <div className="min-w-0 flex-1">
-                        <p className="line-clamp-2 text-[14px] leading-snug font-bold text-text-main">
-                          {item.title}
-                        </p>
-                        <p className="mt-0.5 text-[12px] leading-snug text-text-muted">
-                          {item.subtitle}
-                        </p>
-                      </div>
-                      <span
-                        className={cn(
-                          "shrink-0 rounded-full px-2.5 py-0.5 text-[11px] font-bold",
-                          item.badgeTone === "lime" &&
-                            "bg-accent-lime/20 text-primary dark:text-accent-lime",
-                          item.badgeTone === "gold" &&
-                            "bg-highlight-gold/15 text-highlight-gold",
-                          item.badgeTone === "coral" &&
-                            "bg-alert-coral/15 text-alert-coral",
-                          item.badgeTone === "muted" &&
-                            "bg-surface-subtle text-text-muted",
-                        )}
-                      >
-                        {item.badge}
-                      </span>
-                    </button>
-                  ))}
-                </div>
-
-                {hasMore && !isExpanded && (
-                  <button
-                    type="button"
-                    tabIndex={open ? 0 : -1}
-                    onClick={() => {
-                      haptics.tick();
-                      setExpandedGroups((prev) => ({
-                        ...prev,
-                        [group.id]: true,
-                      }));
-                    }}
-                    className="tanage-chrome flex min-h-[36px] w-full items-center justify-center rounded-xl border border-border-glass bg-surface-subtle/60 text-[12px] font-semibold text-primary dark:text-accent-lime"
-                  >
-                    Xem thêm {hiddenCount} mục trong {group.label}
-                  </button>
-                )}
-              </section>
-            );
-          })
-        )}
-      </div>
+      {open && (
+        <SpotlightSearchResults
+          query={query}
+          activeFilter={activeFilter}
+          onResetFilter={handleResetFilter}
+          onSelectResult={handleSelectResult}
+        />
+      )}
     </div>
   );
 });

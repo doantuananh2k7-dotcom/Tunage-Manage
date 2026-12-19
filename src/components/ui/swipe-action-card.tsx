@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { memo, useEffect, useRef, useState } from "react";
 import type { PointerEvent as ReactPointerEvent, ReactNode } from "react";
 import { animate, m, useMotionValue, useTransform } from "motion/react";
 import type { PanInfo } from "motion/react";
@@ -42,7 +42,7 @@ function getToneClasses(tone: SwipeActionTone): string {
   }
 }
 
-export function SwipeActionCard({
+export const SwipeActionCard = memo(function SwipeActionCard({
   children,
   leftAction,
   rightAction,
@@ -74,7 +74,9 @@ export function SwipeActionCard({
       }
       crossedSideRef.current = null;
       setCrossedSide(null);
-      void animate(x, 0, { duration: 0.16 });
+      if (x.get() !== 0) {
+        void animate(x, 0, { duration: 0.16 });
+      }
     }
   }, [isLockedOut, releaseLock, x]);
 
@@ -101,8 +103,11 @@ export function SwipeActionCard({
       return;
     }
 
-    const shellRoot = document.getElementById("tanage-shell-root");
-    const rect = shellRoot ? shellRoot.getBoundingClientRect() : null;
+    // Compute centered shell bounds mathematically (max-w-[430px]) to avoid forced DOM layout reflow on every tap
+    const vw = typeof window !== "undefined" ? window.innerWidth : 430;
+    const shellWidth = Math.min(vw, 430);
+    const shellLeft = (vw - shellWidth) / 2;
+    const rect = { left: shellLeft, right: shellLeft + shellWidth };
     if (isInsideEdgeDeadZone(event.clientX, rect)) {
       blockDragForTouchRef.current = true;
     }
@@ -280,4 +285,4 @@ export function SwipeActionCard({
       </m.div>
     </div>
   );
-}
+});

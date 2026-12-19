@@ -75,7 +75,7 @@ export function DynamicLivePill() {
       const nowMs = Date.now();
       const rem = usePomodoroStore.getState().getRemainingSec(nowMs);
       if (active) {
-        setRemainingSec(rem);
+        setRemainingSec((prev) => (prev === rem ? prev : rem));
       }
 
       const currentState = usePomodoroStore.getState();
@@ -140,7 +140,8 @@ export function DynamicLivePill() {
     }
 
     const timerId = window.setInterval(() => {
-      setRemoteRemainingSec(computeRemoteSec());
+      const next = computeRemoteSec();
+      setRemoteRemainingSec((prev) => (prev === next ? prev : next));
     }, 500);
 
     return () => {

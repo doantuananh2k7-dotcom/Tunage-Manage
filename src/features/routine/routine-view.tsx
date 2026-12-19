@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from "react";
+import { memo, useEffect, useMemo, useState } from "react";
 import NumberFlow from "@number-flow/react";
 import {
   ArrowRight,
@@ -70,6 +70,143 @@ export interface RoutineViewProps {
 
 const WATER_GOAL_PRESETS = [1500, 2000, 2500, 3000] as const;
 
+/**
+ * Isolated Pomodoro Focus Bar: keeps the 500ms/1s countdown timer self-contained
+ * so running Pomodoro never re-renders the entire 988-line RoutineView tree.
+ */
+const RoutinePomodoroCard = memo(function RoutinePomodoroCard({
+  focusMinutes,
+}: {
+  readonly focusMinutes: number;
+}) {
+  const pomoStatus = usePomodoroStore((s) => s.status);
+  const startPomo = usePomodoroStore((s) => s.startSession);
+  const pausePomo = usePomodoroStore((s) => s.pauseSession);
+  const resumePomo = usePomodoroStore((s) => s.resumeSession);
+  const resetPomo = usePomodoroStore((s) => s.resetSession);
+  const completePomoEarly = usePomodoroStore((s) => s.completeSessionEarly);
+  const getRemainingSec = usePomodoroStore((s) => s.getRemainingSec);
+  const [pomoRemainingSec, setPomoRemainingSec] = useState<number>(() =>
+    pomoStatus === "idle" ? 25 * 60 : getRemainingSec(),
+  );
+
+  useEffect(() => {
+    if (pomoStatus === "idle") {
+      setPomoRemainingSec(25 * 60);
+      return undefined;
+    }
+    const tick = () => {
+      const next = getRemainingSec();
+      setPomoRemainingSec((prev) => (prev === next ? prev : next));
+    };
+    tick();
+    if (pomoStatus !== "running") return undefined;
+    const id = window.setInterval(tick, 500);
+    return () => window.clearInterval(id);
+  }, [getRemainingSec, pomoStatus]);
+
+  const pomoMin = Math.floor(pomoRemainingSec / 60);
+  const pomoSec = pomoRemainingSec % 60;
+
+  return (
+    <div className="space-y-2.5 rounded-2xl border border-border-glass bg-surface-subtle/50 p-3">
+      <div className="flex items-center justify-between gap-2">
+        <div>
+          <p className="flex items-center gap-1.5 text-[13px] font-bold text-text-main">
+            <Timer className="h-4 w-4 text-primary dark:text-accent-lime" />
+            <span>Tập trung (Pomodoro)</span>
+          </p>
+          <p className="tanage-tabular mt-0.5 text-[12px] text-text-muted">
+            Hôm nay: <strong className="text-text-main">{focusMinutes}</strong> phút
+          </p>
+        </div>
+        <span className="tanage-tabular rounded-xl bg-surface-solid px-3 py-1 font-mono text-[18px] font-extrabold text-primary dark:text-accent-lime">
+          {String(pomoMin).padStart(2, "0")}:{String(pomoSec).padStart(2, "0")}
+        </span>
+      </div>
+
+      {pomoStatus === "idle" ? (
+        <div className="grid grid-cols-2 gap-2">
+          <button
+            type="button"
+            onClick={() => {
+              haptics.success();
+              startPomo(25, "Tập trung 25p");
+            }}
+            className="tanage-chrome flex min-h-[42px] items-center justify-center gap-1.5 rounded-xl bg-accent-lime text-[13px] font-bold text-accent-lime-foreground active:scale-95"
+          >
+            <Play className="h-4 w-4 fill-current" />
+            <span>Bắt đầu 25p</span>
+          </button>
+          <button
+            type="button"
+            onClick={() => {
+              haptics.success();
+              startPomo(50, "Tập trung 50p");
+            }}
+            className="tanage-chrome flex min-h-[42px] items-center justify-center gap-1.5 rounded-xl border border-border-glass bg-surface-solid text-[13px] font-semibold text-text-main active:scale-95"
+          >
+            <Play className="h-4 w-4" />
+            <span>Bắt đầu 50p</span>
+          </button>
+        </div>
+      ) : (
+        <div className="grid grid-cols-3 gap-2">
+          <button
+            type="button"
+            onClick={() => {
+              haptics.tick();
+              if (pomoStatus === "running") pausePomo();
+              else resumePomo();
+            }}
+            className="tanage-chrome flex min-h-[42px] items-center justify-center gap-1 rounded-xl bg-accent-lime text-[13px] font-bold text-accent-lime-foreground active:scale-95"
+          >
+            {pomoStatus === "running" ? (
+              <>
+                <Pause className="h-4 w-4" />
+                <span>Dừng</span>
+              </>
+            ) : (
+              <>
+                <Play className="h-4 w-4 fill-current" />
+                <span>Tiếp</span>
+              </>
+            )}
+          </button>
+          <button
+            type="button"
+            onClick={() => {
+              haptics.success();
+              void completePomoEarly().then((res) => {
+                toast.success(
+                  res.minutesCredited > 0
+                    ? `Đã cộng +${res.minutesCredited} phút tập trung`
+                    : "Đã chốt phiên tập trung",
+                );
+              });
+            }}
+            className="tanage-chrome flex min-h-[42px] items-center justify-center gap-1 rounded-xl bg-primary text-[13px] font-bold text-primary-foreground active:scale-95"
+          >
+            <Check className="h-4 w-4" />
+            <span>Xong</span>
+          </button>
+          <button
+            type="button"
+            onClick={() => {
+              haptics.tick();
+              resetPomo();
+            }}
+            className="tanage-chrome flex min-h-[42px] items-center justify-center gap-1 rounded-xl border border-border-glass bg-surface-solid text-[13px] font-semibold text-text-muted active:scale-95"
+          >
+            <RotateCcw className="h-4 w-4" />
+            <span>Hủy</span>
+          </button>
+        </div>
+      )}
+    </div>
+  );
+});
+
 export function RoutineView({
   onOpenQuickCapture,
   onOpenScheduleTab,
@@ -87,30 +224,6 @@ export function RoutineView({
   const setWaterGoalMl = useDeviceSettingsStore((s) => s.setWaterGoalMl);
   const pendingDeepLink = useUIShellStore((s) => s.pendingDeepLink);
   const clearDeepLink = useUIShellStore((s) => s.clearDeepLink);
-
-  // Pomodoro state
-  const pomoStatus = usePomodoroStore((s) => s.status);
-  const startPomo = usePomodoroStore((s) => s.startSession);
-  const pausePomo = usePomodoroStore((s) => s.pauseSession);
-  const resumePomo = usePomodoroStore((s) => s.resumeSession);
-  const resetPomo = usePomodoroStore((s) => s.resetSession);
-  const completePomoEarly = usePomodoroStore((s) => s.completeSessionEarly);
-  const getRemainingSec = usePomodoroStore((s) => s.getRemainingSec);
-  const [pomoRemainingSec, setPomoRemainingSec] = useState<number>(() =>
-    pomoStatus === "idle" ? 25 * 60 : getRemainingSec(),
-  );
-
-  useEffect(() => {
-    if (pomoStatus === "idle") {
-      setPomoRemainingSec(25 * 60);
-      return undefined;
-    }
-    const tick = () => setPomoRemainingSec(getRemainingSec());
-    tick();
-    if (pomoStatus !== "running") return undefined;
-    const id = window.setInterval(tick, 500);
-    return () => window.clearInterval(id);
-  }, [getRemainingSec, pomoStatus]);
 
   const addExpenseMutation = useAddExpenseMutation();
   const updateExpenseMutation = useUpdateExpenseMutation();
@@ -312,8 +425,6 @@ export function RoutineView({
   );
   const dailyRemaining = vitals.dailyBudget - todaySpent;
   const waterPct = Math.min(100, Math.round((vitals.waterMl / waterGoalMl) * 100));
-  const pomoMin = Math.floor(pomoRemainingSec / 60);
-  const pomoSec = pomoRemainingSec % 60;
   const historyList = historyScope === "today" ? todayExpenses : monthExpenses;
 
   return (
@@ -628,101 +739,7 @@ export function RoutineView({
         </div>
 
         {/* Pomodoro Focus Bar */}
-        <div className="space-y-2.5 rounded-2xl border border-border-glass bg-surface-subtle/50 p-3">
-          <div className="flex items-center justify-between gap-2">
-            <div>
-              <p className="flex items-center gap-1.5 text-[13px] font-bold text-text-main">
-                <Timer className="h-4 w-4 text-primary dark:text-accent-lime" />
-                <span>Tập trung (Pomodoro)</span>
-              </p>
-              <p className="tanage-tabular mt-0.5 text-[12px] text-text-muted">
-                Hôm nay: <strong className="text-text-main">{vitals.focusMinutes}</strong> phút
-              </p>
-            </div>
-            <span className="tanage-tabular rounded-xl bg-surface-solid px-3 py-1 font-mono text-[18px] font-extrabold text-primary dark:text-accent-lime">
-              {String(pomoMin).padStart(2, "0")}:{String(pomoSec).padStart(2, "0")}
-            </span>
-          </div>
-
-          {pomoStatus === "idle" ? (
-            <div className="grid grid-cols-2 gap-2">
-              <button
-                type="button"
-                onClick={() => {
-                  haptics.success();
-                  startPomo(25, "Tập trung 25p");
-                }}
-                className="tanage-chrome flex min-h-[42px] items-center justify-center gap-1.5 rounded-xl bg-accent-lime text-[13px] font-bold text-accent-lime-foreground active:scale-95"
-              >
-                <Play className="h-4 w-4 fill-current" />
-                <span>Bắt đầu 25p</span>
-              </button>
-              <button
-                type="button"
-                onClick={() => {
-                  haptics.success();
-                  startPomo(50, "Tập trung 50p");
-                }}
-                className="tanage-chrome flex min-h-[42px] items-center justify-center gap-1.5 rounded-xl border border-border-glass bg-surface-solid text-[13px] font-semibold text-text-main active:scale-95"
-              >
-                <Play className="h-4 w-4" />
-                <span>Bắt đầu 50p</span>
-              </button>
-            </div>
-          ) : (
-            <div className="grid grid-cols-3 gap-2">
-              <button
-                type="button"
-                onClick={() => {
-                  haptics.tick();
-                  if (pomoStatus === "running") pausePomo();
-                  else resumePomo();
-                }}
-                className="tanage-chrome flex min-h-[42px] items-center justify-center gap-1 rounded-xl bg-accent-lime text-[13px] font-bold text-accent-lime-foreground active:scale-95"
-              >
-                {pomoStatus === "running" ? (
-                  <>
-                    <Pause className="h-4 w-4" />
-                    <span>Dừng</span>
-                  </>
-                ) : (
-                  <>
-                    <Play className="h-4 w-4 fill-current" />
-                    <span>Tiếp</span>
-                  </>
-                )}
-              </button>
-              <button
-                type="button"
-                onClick={() => {
-                  haptics.success();
-                  void completePomoEarly().then((res) => {
-                    toast.success(
-                      res.minutesCredited > 0
-                        ? `Đã cộng +${res.minutesCredited} phút tập trung`
-                        : "Đã chốt phiên tập trung",
-                    );
-                  });
-                }}
-                className="tanage-chrome flex min-h-[42px] items-center justify-center gap-1 rounded-xl bg-primary text-[13px] font-bold text-primary-foreground active:scale-95"
-              >
-                <Check className="h-4 w-4" />
-                <span>Xong</span>
-              </button>
-              <button
-                type="button"
-                onClick={() => {
-                  haptics.tick();
-                  resetPomo();
-                }}
-                className="tanage-chrome flex min-h-[42px] items-center justify-center gap-1 rounded-xl border border-border-glass bg-surface-solid text-[13px] font-semibold text-text-muted active:scale-95"
-              >
-                <RotateCcw className="h-4 w-4" />
-                <span>Hủy</span>
-              </button>
-            </div>
-          )}
-        </div>
+        <RoutinePomodoroCard focusMinutes={vitals.focusMinutes} />
       </section>
 
       {/* 4. Compact Weekly Digest Trigger (Only in Live Authenticated Mode) */}
